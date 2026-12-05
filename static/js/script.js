@@ -20,7 +20,7 @@
     'I need a modern website for my small clothing business. Customers should be able to browse products, view product images and prices, add items to a cart, and contact us. The website should work well on mobile phones. I want an admin area where I can add or remove products. Please include secure payment options, but I have not decided which payment provider to use yet.';
 
   // --------------------------------------------------
-  // ADD THE NEW REPORT ELEMENTS AND STYLING AUTOMATICALLY
+  // STYLES AND REPORT LAYOUT
   // --------------------------------------------------
 
   function addEnhancementStyles() {
@@ -111,10 +111,147 @@
         transition: width .2s;
       }
 
-      .edit-help {
-        margin-top: 10px;
+      /* Full report editor */
+
+      .brief-editor-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 99999;
+        background: rgba(0,0,0,.65);
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        padding: 18px;
+        overflow-y: auto;
+      }
+
+      .brief-editor-modal {
+        width: 100%;
+        max-width: 850px;
+        max-height: 92vh;
+        overflow-y: auto;
+        background: var(--surface);
+        color: var(--text);
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        padding: 24px;
+        box-shadow: 0 20px 70px rgba(0,0,0,.25);
+      }
+
+      .brief-editor-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 15px;
+      }
+
+      .brief-editor-header h2 {
+        font-size: 20px;
+        margin: 0;
+      }
+
+      .brief-editor-section {
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 16px;
+        margin-bottom: 16px;
+      }
+
+      .brief-editor-section h3 {
+        font-size: 14px;
+        margin: 0 0 14px;
+      }
+
+      .brief-editor-field {
+        display: block;
+        margin-bottom: 12px;
+      }
+
+      .brief-editor-field > span {
+        display: block;
+        font-size: 11px;
+        font-weight: 600;
+        margin-bottom: 6px;
+      }
+
+      .brief-editor-field input,
+      .brief-editor-field textarea,
+      .brief-editor-field select {
+        width: 100%;
+        padding: 11px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--surface-2);
+        color: var(--text);
+        font: inherit;
+        font-size: 12px;
+        box-sizing: border-box;
+      }
+
+      .brief-editor-field textarea {
+        min-height: 65px;
+        resize: vertical;
+      }
+
+      .brief-editor-item {
+        padding: 13px;
+        margin-bottom: 12px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+      }
+
+      .brief-editor-item-actions {
+        display: flex;
+        justify-content: flex-end;
+        margin-top: 8px;
+      }
+
+      .brief-editor-add {
+        margin-top: 5px;
+      }
+
+      .brief-editor-footer {
+        display: flex;
+        justify-content: flex-end;
+        gap: 10px;
+        flex-wrap: wrap;
+        position: sticky;
+        bottom: -24px;
+        background: var(--surface);
+        padding: 15px 0 5px;
+      }
+
+      .brief-editor-note {
         color: var(--muted);
-        font-size: 10px;
+        font-size: 11px;
+        line-height: 1.6;
+        margin-bottom: 16px;
+      }
+
+      .brief-editor-empty {
+        font-size: 11px;
+        color: var(--muted);
+        margin: 10px 0;
+      }
+
+      .brief-editor-delete {
+        color: #dc3545;
+      }
+
+      .brief-editor-readonly {
+        opacity: .85;
+      }
+
+      @media (max-width: 600px) {
+        .brief-editor-overlay {
+          padding: 7px;
+        }
+
+        .brief-editor-modal {
+          padding: 15px;
+          max-height: 96vh;
+        }
       }
     `;
 
@@ -122,36 +259,49 @@
   }
 
   function prepareReportLayout() {
-    const resultsHeading = document.querySelector('.results-heading');
-    const metricGrid = document.querySelector('#resultsSection .metric-grid');
+    const metricGrid =
+      document.querySelector('#resultsSection .metric-grid');
 
-    if (!resultsHeading || !metricGrid) return;
+    if (!metricGrid) return;
 
-    // Add original request card
     if (!$('originalRequestCard')) {
       const card = document.createElement('div');
       card.id = 'originalRequestCard';
       card.className = 'panel original-request-card';
 
-      card.innerHTML = `
-        <div class="analysis-card-heading">
-          <div class="section-symbol blue">“</div>
-          <div>
-            <h3>Original client request</h3>
-            <p>The exact text submitted for analysis</p>
-          </div>
-        </div>
-        <blockquote id="originalRequestText"
-          class="original-request-text"></blockquote>
-      `;
+      const heading = document.createElement('div');
+      heading.className = 'analysis-card-heading';
 
+      const symbol = document.createElement('div');
+      symbol.className = 'section-symbol blue';
+      symbol.textContent = '“';
+
+      const headingText = document.createElement('div');
+
+      const title = document.createElement('h3');
+      title.textContent = 'Original client request';
+
+      const subtitle = document.createElement('p');
+      subtitle.textContent = 'The exact text submitted for analysis';
+
+      headingText.append(title, subtitle);
+      heading.append(symbol, headingText);
+
+      const requestText = document.createElement('blockquote');
+      requestText.id = 'originalRequestText';
+      requestText.className = 'original-request-text';
+
+      card.append(heading, requestText);
       metricGrid.parentNode.insertBefore(card, metricGrid);
     }
 
-    // Explain completeness score
-    const completenessCard = $('completeness')?.closest('.metric-card');
+    const completenessCard =
+      $('completeness')?.closest('.metric-card');
 
-    if (completenessCard && !$('.metric-explanation', completenessCard)) {
+    if (
+      completenessCard &&
+      !completenessCard.querySelector('.metric-explanation')
+    ) {
       const explanation = document.createElement('small');
       explanation.className = 'metric-explanation';
       explanation.textContent =
@@ -160,7 +310,6 @@
       completenessCard.appendChild(explanation);
     }
 
-    // Add edit button
     const actions = document.querySelector('.result-actions');
 
     if (actions && !$('editBtn')) {
@@ -170,7 +319,6 @@
       button.textContent = '✎ Edit Brief';
 
       actions.insertBefore(button, actions.firstChild);
-
       button.addEventListener('click', editBrief);
     }
   }
@@ -181,7 +329,10 @@
 
   function getSaved() {
     try {
-      const data = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+      const data = JSON.parse(
+        localStorage.getItem(STORAGE_KEY) || '[]'
+      );
+
       return Array.isArray(data) ? data : [];
     } catch {
       return [];
@@ -189,21 +340,36 @@
   }
 
   function setSaved(items) {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+    } catch {
+      toast('Unable to save. Browser storage may be full.');
+    }
   }
 
   function persistActiveSaved() {
     if (!activeSavedId || !latestBrief) return;
 
     const saved = getSaved();
-    const index = saved.findIndex(item => item.id === activeSavedId);
+
+    const index = saved.findIndex(
+      item => item.id === activeSavedId
+    );
 
     if (index === -1) return;
 
-    saved[index].title = latestBrief.project_title || 'Untitled project';
-    saved[index].summary = latestBrief.project_summary || '';
-    saved[index].risk = latestBrief.overall_risk || 'Medium';
-    saved[index].completeness = completenessFor(latestBrief);
+    saved[index].title =
+      latestBrief.project_title || 'Untitled project';
+
+    saved[index].summary =
+      latestBrief.project_summary || '';
+
+    saved[index].risk =
+      latestBrief.overall_risk || 'Medium';
+
+    saved[index].completeness =
+      completenessFor(latestBrief);
+
     saved[index].brief = latestBrief;
     saved[index].date = new Date().toLocaleDateString();
 
@@ -211,7 +377,7 @@
   }
 
   // --------------------------------------------------
-  // NOTIFICATIONS AND ERRORS
+  // NOTIFICATIONS
   // --------------------------------------------------
 
   function toast(message) {
@@ -229,11 +395,15 @@
   }
 
   function showError(message) {
+    if (!errorBox) return;
+
     errorBox.textContent = message;
     errorBox.classList.add('visible');
   }
 
   function hideError() {
+    if (!errorBox) return;
+
     errorBox.textContent = '';
     errorBox.classList.remove('visible');
   }
@@ -247,6 +417,8 @@
   }
 
   function updateCount() {
+    if (!$('charCount')) return;
+
     $('charCount').textContent =
       `${projectRequest.value.length.toLocaleString()} / 12,000`;
   }
@@ -315,13 +487,20 @@
   }
 
   function completenessFor(brief) {
-    const confirmed = safeArray(brief.confirmed_requirements).length;
-    const missing = safeArray(brief.missing_information).length;
-    const unclear = safeArray(brief.unclear_requirements).length;
+    const confirmed =
+      safeArray(brief.confirmed_requirements).length;
+
+    const missing =
+      safeArray(brief.missing_information).length;
+
+    const unclear =
+      safeArray(brief.unclear_requirements).length;
 
     const total = confirmed + missing + unclear;
 
-    return total ? Math.round((confirmed / total) * 100) : 0;
+    return total
+      ? Math.round((confirmed / total) * 100)
+      : 0;
   }
 
   // --------------------------------------------------
@@ -330,13 +509,17 @@
 
   function renderDeliverables(items) {
     const container = $('deliverablesList');
+    if (!container) return;
 
     container.replaceChildren();
 
     const rows = safeArray(items);
 
     if (!rows.length) {
-      return addEmptyMessage(container, 'No deliverables suggested.');
+      return addEmptyMessage(
+        container,
+        'No deliverables suggested.'
+      );
     }
 
     const progress = document.createElement('div');
@@ -360,17 +543,17 @@
     progress.append(header, track);
     container.appendChild(progress);
 
-    const checklistItems = [];
-
     function updateProgress() {
-      const completed = checklistItems.filter(
+      const completed = rows.filter(
         item => item.completed
       ).length;
 
       progressText.textContent = 'Deliverable progress';
-      progressCount.textContent = `${completed}/${rows.length} completed`;
+      progressCount.textContent =
+        `${completed}/${rows.length} completed`;
 
-      fill.style.width = `${(completed / rows.length) * 100}%`;
+      fill.style.width =
+        `${(completed / rows.length) * 100}%`;
     }
 
     rows.forEach(item => {
@@ -412,8 +595,6 @@
         );
       });
 
-      checklistItems.push(item);
-
       label.append(checkbox, text);
       container.appendChild(label);
     });
@@ -422,42 +603,422 @@
   }
 
   // --------------------------------------------------
-  // EDIT BRIEF
+  // FULL REPORT EDITOR
   // --------------------------------------------------
 
   function editBrief() {
     if (!latestBrief) return;
 
-    const newTitle = prompt(
-      'Edit your project title:',
-      latestBrief.project_title || ''
-    );
+    const draft = JSON.parse(JSON.stringify(latestBrief));
 
-    if (newTitle === null) return;
+    const sections = [
+      {
+        key: 'confirmed_requirements',
+        title: 'Confirmed requirements',
+        fields: [
+          ['text', 'Requirement'],
+          ['confidence', 'Confidence'],
+          ['evidence', 'Evidence']
+        ],
+        empty: {
+          text: '',
+          confidence: 'Not specified',
+          evidence: ''
+        }
+      },
+      {
+        key: 'assumptions',
+        title: 'Assumptions',
+        fields: [
+          ['item', 'Assumption'],
+          ['reason', 'Reason'],
+          ['evidence', 'Evidence']
+        ],
+        empty: {
+          item: '',
+          reason: '',
+          evidence: ''
+        }
+      },
+      {
+        key: 'unclear_requirements',
+        title: 'Unclear requirements',
+        fields: [
+          ['item', 'Unclear requirement'],
+          ['why_unclear', 'Why it is unclear'],
+          ['evidence', 'Evidence']
+        ],
+        empty: {
+          item: '',
+          why_unclear: '',
+          evidence: ''
+        }
+      },
+      {
+        key: 'missing_information',
+        title: 'Missing information',
+        fields: [
+          ['item', 'Missing information'],
+          ['why_it_matters', 'Why it matters'],
+          ['priority', 'Priority']
+        ],
+        empty: {
+          item: '',
+          why_it_matters: '',
+          priority: 'Medium'
+        }
+      },
+      {
+        key: 'client_questions',
+        title: 'Questions for the client',
+        fields: [
+          ['question', 'Question'],
+          ['reason', 'Reason']
+        ],
+        empty: {
+          question: '',
+          reason: ''
+        }
+      },
+      {
+        key: 'deliverables',
+        title: 'Suggested deliverables',
+        fields: [
+          ['task', 'Deliverable'],
+          ['status', 'Status']
+        ],
+        empty: {
+          task: '',
+          status: 'Needs confirmation',
+          completed: false
+        }
+      }
+    ];
 
-    const newSummary = prompt(
-      'Edit your project summary:',
-      latestBrief.project_summary || ''
-    );
+    sections.forEach(section => {
+      if (!Array.isArray(draft[section.key])) {
+        draft[section.key] = [];
+      }
+    });
 
-    if (newSummary === null) return;
-
-    if (!newTitle.trim() || !newSummary.trim()) {
-      toast('Title and summary cannot be empty.');
-      return;
+    if (!draft.original_request) {
+      draft.original_request = latestOriginalRequest;
     }
 
-    latestBrief.project_title = newTitle.trim();
-    latestBrief.project_summary = newSummary.trim();
+    const overlay = document.createElement('div');
+    overlay.className = 'brief-editor-overlay';
+    overlay.id = 'briefEditorOverlay';
 
-    $('resultTitle').textContent = latestBrief.project_title;
-    $('resultSummary').textContent = latestBrief.project_summary;
+    const modal = document.createElement('div');
+    modal.className = 'brief-editor-modal';
 
-    persistActiveSaved();
+    const heading = document.createElement('div');
+    heading.className = 'brief-editor-header';
 
-    refreshWorkspace();
+    const headingTitle = document.createElement('h2');
+    headingTitle.textContent = 'Edit Project Brief';
 
-    toast('Your project brief has been updated.');
+    const closeButton = document.createElement('button');
+    closeButton.type = 'button';
+    closeButton.className = 'secondary-button small-button';
+    closeButton.textContent = '✕ Close';
+
+    heading.append(headingTitle, closeButton);
+
+    const note = document.createElement('p');
+    note.className = 'brief-editor-note';
+    note.textContent =
+      'Edit the AI-generated report, correct mistakes, add new information or remove incorrect items. The original client request is preserved separately.';
+
+    // Create a labelled textarea.
+    function makeField(labelText, value, onInput, readOnly = false) {
+      const label = document.createElement('label');
+      label.className = 'brief-editor-field';
+
+      const caption = document.createElement('span');
+      caption.textContent = labelText;
+
+      const textarea = document.createElement('textarea');
+      textarea.value = value == null ? '' : String(value);
+      textarea.readOnly = readOnly;
+
+      if (readOnly) {
+        textarea.classList.add('brief-editor-readonly');
+      }
+
+      if (onInput) {
+        textarea.addEventListener('input', () => {
+          onInput(textarea.value);
+        });
+      }
+
+      label.append(caption, textarea);
+      return label;
+    }
+
+    function makeSection(title) {
+      const section = document.createElement('section');
+      section.className = 'brief-editor-section';
+
+      const headingElement = document.createElement('h3');
+      headingElement.textContent = title;
+
+      section.appendChild(headingElement);
+      return section;
+    }
+
+    function makeActionButton(text, className, callback) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className =
+        className || 'secondary-button small-button';
+
+      button.textContent = text;
+      button.addEventListener('click', callback);
+
+      return button;
+    }
+
+    // Project information
+    const basicSection = makeSection('Project information');
+
+    basicSection.append(
+      makeField('Project title', draft.project_title, value => {
+        draft.project_title = value;
+      }),
+      makeField('Project summary', draft.project_summary, value => {
+        draft.project_summary = value;
+      })
+    );
+
+    // Original request: preserved as read-only source text.
+    basicSection.append(
+      makeField(
+        'Original client request (read-only)',
+        draft.original_request,
+        null,
+        true
+      )
+    );
+
+    modal.append(heading, note, basicSection);
+
+    // Build editable list sections.
+    sections.forEach(sectionConfig => {
+      const section = makeSection(sectionConfig.title);
+      const listContainer = document.createElement('div');
+
+      function renderItems() {
+        listContainer.replaceChildren();
+
+        const items = draft[sectionConfig.key];
+
+        if (!items.length) {
+          const empty = document.createElement('p');
+          empty.className = 'brief-editor-empty';
+          empty.textContent = 'No items added yet.';
+          listContainer.appendChild(empty);
+        }
+
+        items.forEach((item, index) => {
+          const itemCard = document.createElement('div');
+          itemCard.className = 'brief-editor-item';
+
+          sectionConfig.fields.forEach(([fieldKey, label]) => {
+            itemCard.appendChild(
+              makeField(
+                label,
+                item[fieldKey],
+                value => {
+                  item[fieldKey] = value;
+                }
+              )
+            );
+          });
+
+          if (sectionConfig.key === 'deliverables') {
+            const completedLabel = document.createElement('label');
+            completedLabel.className = 'brief-editor-field';
+
+            const completedText = document.createElement('span');
+            completedText.textContent = 'Completed';
+
+            const completedCheckbox =
+              document.createElement('input');
+
+            completedCheckbox.type = 'checkbox';
+            completedCheckbox.checked = Boolean(item.completed);
+
+            completedCheckbox.addEventListener('change', () => {
+              item.completed = completedCheckbox.checked;
+            });
+
+            completedLabel.append(
+              completedText,
+              completedCheckbox
+            );
+
+            itemCard.appendChild(completedLabel);
+          }
+
+          const itemActions = document.createElement('div');
+          itemActions.className = 'brief-editor-item-actions';
+
+          const deleteButton = makeActionButton(
+            'Delete item',
+            'secondary-button small-button brief-editor-delete',
+            () => {
+              draft[sectionConfig.key].splice(index, 1);
+              renderItems();
+            }
+          );
+
+          itemActions.appendChild(deleteButton);
+          itemCard.appendChild(itemActions);
+          listContainer.appendChild(itemCard);
+        });
+      }
+
+      const addButton = makeActionButton(
+        '+ Add item',
+        'secondary-button small-button brief-editor-add',
+        () => {
+          draft[sectionConfig.key].push(
+            JSON.parse(JSON.stringify(sectionConfig.empty))
+          );
+
+          renderItems();
+        }
+      );
+
+      section.append(listContainer, addButton);
+      modal.appendChild(section);
+
+      renderItems();
+    });
+
+    // Risk assessment
+    const riskSection = makeSection('Project risk assessment');
+
+    const riskLabel = document.createElement('label');
+    riskLabel.className = 'brief-editor-field';
+
+    const riskCaption = document.createElement('span');
+    riskCaption.textContent = 'Risk level';
+
+    const riskSelect = document.createElement('select');
+
+    ['Low', 'Medium', 'High', 'Not assessed'].forEach(value => {
+      const option = document.createElement('option');
+      option.value = value;
+      option.textContent = value;
+
+      if (
+        String(draft.overall_risk || 'Medium').toLowerCase() ===
+        value.toLowerCase()
+      ) {
+        option.selected = true;
+      }
+
+      riskSelect.appendChild(option);
+    });
+
+    riskSelect.addEventListener('change', () => {
+      draft.overall_risk = riskSelect.value;
+    });
+
+    riskLabel.append(riskCaption, riskSelect);
+
+    riskSection.append(
+      riskLabel,
+      makeField(
+        'Risk explanation',
+        draft.risk_note,
+        value => {
+          draft.risk_note = value;
+        }
+      )
+    );
+
+    modal.appendChild(riskSection);
+
+    // Footer
+    const footer = document.createElement('div');
+    footer.className = 'brief-editor-footer';
+
+    const cancelButton = makeActionButton(
+      'Cancel',
+      'secondary-button',
+      closeEditor
+    );
+
+    const saveButton = makeActionButton(
+      'Save changes',
+      'primary-button',
+      saveEditor
+    );
+
+    footer.append(cancelButton, saveButton);
+    modal.appendChild(footer);
+
+    overlay.appendChild(modal);
+    document.body.appendChild(overlay);
+
+    function closeEditor() {
+      overlay.remove();
+    }
+
+    function saveEditor() {
+      if (!String(draft.project_title || '').trim()) {
+        toast('Please enter a project title.');
+        return;
+      }
+
+      if (!String(draft.project_summary || '').trim()) {
+        toast('Please enter a project summary.');
+        return;
+      }
+
+      // Keep the original client request unchanged.
+      draft.original_request = latestOriginalRequest;
+
+      // Remove completely blank entries.
+      sections.forEach(sectionConfig => {
+        draft[sectionConfig.key] =
+          draft[sectionConfig.key].filter(item => {
+            return sectionConfig.fields.some(([key]) =>
+              String(item[key] || '').trim()
+            );
+          });
+      });
+
+      latestBrief = draft;
+
+      renderBrief(latestBrief);
+      persistActiveSaved();
+      refreshWorkspace();
+
+      closeEditor();
+
+      toast('Your complete project brief has been updated.');
+    }
+
+    closeButton.addEventListener('click', closeEditor);
+
+    overlay.addEventListener('click', event => {
+      if (event.target === overlay) {
+        closeEditor();
+      }
+    });
+
+    function handleEscape(event) {
+      if (event.key === 'Escape') {
+        closeEditor();
+        document.removeEventListener('keydown', handleEscape);
+      }
+    }
+
+    document.addEventListener('keydown', handleEscape);
   }
 
   // --------------------------------------------------
@@ -472,8 +1033,12 @@
 
     latestBrief.original_request = latestOriginalRequest;
 
-    $('originalRequestText').textContent =
-      latestOriginalRequest || 'Original request not available.';
+    prepareReportLayout();
+
+    if ($('originalRequestText')) {
+      $('originalRequestText').textContent =
+        latestOriginalRequest || 'Original request not available.';
+    }
 
     $('resultTitle').textContent =
       brief.project_title || 'Your project brief';
@@ -486,7 +1051,9 @@
       brief.confirmed_requirements,
       item => ({
         title: item.text,
-        details: [`Confidence: ${item.confidence || 'Not specified'}`],
+        details: [
+          `Confidence: ${item.confidence || 'Not specified'}`
+        ],
         evidence: item.evidence
       }),
       'No explicitly confirmed requirements identified.'
@@ -550,17 +1117,19 @@
 
     const riskCard = document.querySelector('.risk-panel');
 
-    riskCard.classList.remove(
-      'risk-low',
-      'risk-medium',
-      'risk-high'
-    );
+    if (riskCard) {
+      riskCard.classList.remove(
+        'risk-low',
+        'risk-medium',
+        'risk-high'
+      );
 
-    riskCard.classList.add(
-      ['low', 'medium', 'high'].includes(riskValue)
-        ? `risk-${riskValue}`
-        : 'risk-medium'
-    );
+      riskCard.classList.add(
+        ['low', 'medium', 'high'].includes(riskValue)
+          ? `risk-${riskValue}`
+          : 'risk-medium'
+      );
+    }
 
     $('riskNote').textContent =
       brief.risk_note || 'No additional risk explanation provided.';
@@ -580,8 +1149,6 @@
     $('riskMetric').textContent = riskTitle;
     $('riskMetricNote').textContent =
       brief.risk_note || 'AI assessment';
-
-    prepareReportLayout();
 
     resultsSection.classList.remove('hidden');
 
@@ -797,10 +1364,14 @@
       insights: 'Project insights'
     };
 
-    $('breadcrumbTitle').textContent =
-      labels[pageName] || 'Workspace';
+    if ($('breadcrumbTitle')) {
+      $('breadcrumbTitle').textContent =
+        labels[pageName] || 'Workspace';
+    }
 
-    $('sidebar').classList.remove('open');
+    if ($('sidebar')) {
+      $('sidebar').classList.remove('open');
+    }
 
     if (
       pageName === 'dashboard' ||
@@ -853,11 +1424,20 @@
     open.textContent = 'Open';
 
     open.addEventListener('click', () => {
-      activeSavedId = project.id;
-      latestOriginalRequest =
-        project.brief?.original_request || '';
+      if (!project.brief) {
+        toast('This saved project has no report data.');
+        return;
+      }
 
-      renderBrief(project.brief);
+      activeSavedId = project.id;
+
+      latestOriginalRequest =
+        project.brief.original_request || '';
+
+      renderBrief(
+        JSON.parse(JSON.stringify(project.brief))
+      );
+
       switchPage('create');
     });
 
@@ -917,27 +1497,36 @@
       if ($(id)) $(id).textContent = highRisk;
     });
 
-    $('dashCompleteness').textContent =
-      average === null ? '—' : `${average}%`;
+    if ($('dashCompleteness')) {
+      $('dashCompleteness').textContent =
+        average === null ? '—' : `${average}%`;
+    }
 
-    $('insightComplete').textContent =
-      average === null ? '—' : `${average}%`;
+    if ($('insightComplete')) {
+      $('insightComplete').textContent =
+        average === null ? '—' : `${average}%`;
+    }
 
-    $('savedCount').textContent =
-      `${saved.length} ${saved.length === 1 ? 'project' : 'projects'}`;
+    if ($('savedCount')) {
+      $('savedCount').textContent =
+        `${saved.length} ${saved.length === 1 ? 'project' : 'projects'}`;
+    }
 
     const recent = $('recentProjects');
-    recent.replaceChildren();
 
-    if (!saved.length) {
-      addEmptyMessage(
-        recent,
-        'No saved projects yet. Analyze a request and select Save to build your project library.'
-      );
-    } else {
-      saved.slice(0, 4).forEach(item => {
-        recent.appendChild(projectCard(item, true));
-      });
+    if (recent) {
+      recent.replaceChildren();
+
+      if (!saved.length) {
+        addEmptyMessage(
+          recent,
+          'No saved projects yet. Analyze a request and select Save to build your project library.'
+        );
+      } else {
+        saved.slice(0, 4).forEach(item => {
+          recent.appendChild(projectCard(item, true));
+        });
+      }
     }
 
     renderSavedList();
@@ -948,7 +1537,9 @@
 
     if (!container) return;
 
-    const query = ($('searchSaved').value || '').toLowerCase();
+    const query = (
+      $('searchSaved')?.value || ''
+    ).toLowerCase();
 
     const saved = getSaved().filter(item =>
       `${item.title} ${item.summary}`.toLowerCase().includes(query)
@@ -989,32 +1580,44 @@
     });
   });
 
-  $('sidebarCreate').addEventListener('click', () => {
-    switchPage('create');
-  });
+  if ($('sidebarCreate')) {
+    $('sidebarCreate').addEventListener('click', () => {
+      switchPage('create');
+    });
+  }
 
-  $('mobileMenu').addEventListener('click', () => {
-    $('sidebar').classList.toggle('open');
-  });
+  if ($('mobileMenu')) {
+    $('mobileMenu').addEventListener('click', () => {
+      $('sidebar').classList.toggle('open');
+    });
+  }
 
-  $('searchSaved').addEventListener('input', renderSavedList);
+  if ($('searchSaved')) {
+    $('searchSaved').addEventListener('input', renderSavedList);
+  }
 
-  $('themeToggle').addEventListener('click', () => {
-    document.body.classList.toggle('dark-theme');
+  if ($('themeToggle')) {
+    $('themeToggle').addEventListener('click', () => {
+      document.body.classList.toggle('dark-theme');
 
-    const dark = document.body.classList.contains('dark-theme');
+      const dark =
+        document.body.classList.contains('dark-theme');
 
-    localStorage.setItem(
-      'briefready_theme',
-      dark ? 'dark' : 'light'
-    );
+      localStorage.setItem(
+        'briefready_theme',
+        dark ? 'dark' : 'light'
+      );
 
-    $('themeToggle').textContent = dark ? '☀' : '☾';
-  });
+      $('themeToggle').textContent = dark ? '☀' : '☾';
+    });
+  }
 
   if (localStorage.getItem('briefready_theme') === 'dark') {
     document.body.classList.add('dark-theme');
-    $('themeToggle').textContent = '☀';
+
+    if ($('themeToggle')) {
+      $('themeToggle').textContent = '☀';
+    }
   }
 
   // --------------------------------------------------
@@ -1036,7 +1639,8 @@
       risk: latestBrief.overall_risk || 'Medium',
       completeness: completenessFor(latestBrief),
       date: new Date().toLocaleDateString(),
-      brief: latestBrief
+
+      brief: JSON.parse(JSON.stringify(latestBrief))
     };
 
     const existingIndex = saved.findIndex(
