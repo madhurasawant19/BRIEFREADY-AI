@@ -1,0 +1,506 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BRIEFREADY AI | Project Intelligence</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+
+<body>
+<div class="app-shell">
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar" id="sidebar">
+
+        <a href="#" class="brand" onclick="return false;">
+            <span class="brand-icon">B</span>
+            <span>
+                BRIEFREADY <span class="brand-ai">AI</span>
+                <small>PROJECT INTELLIGENCE</small>
+            </span>
+        </a>
+
+        <div class="sidebar-label">WORKSPACE</div>
+
+        <nav class="side-nav">
+            <button class="nav-item active" data-page="create">
+                <span>✦</span> Create brief
+            </button>
+
+            <button class="nav-item" data-page="dashboard">
+                <span>▦</span> Dashboard
+            </button>
+
+            <button class="nav-item" data-page="saved">
+                <span>▤</span> Saved projects
+            </button>
+        </nav>
+
+        <div class="sidebar-label second-label">TOOLS</div>
+
+        <nav class="side-nav">
+            <button class="nav-item" data-page="insights">
+                <span>◇</span> Project insights
+            </button>
+        </nav>
+
+        <div class="sidebar-bottom">
+
+            <div class="sidebar-help">
+                <div class="help-icon">✧</div>
+                <strong>Need a clearer brief?</strong>
+                <p>Turn confusing ideas into actionable project plans.</p>
+                <button id="sidebarCreate">Create a brief →</button>
+            </div>
+
+            <div class="user-profile">
+                <div class="avatar">BR</div>
+                <div>
+                    <strong>Workspace</strong>
+                    <small>Personal workspace</small>
+                </div>
+                <span class="profile-dot"></span>
+            </div>
+
+        </div>
+    </aside>
+
+    <!-- MAIN CONTENT -->
+    <main class="main-area">
+
+        <header class="topbar">
+            <button class="mobile-menu" id="mobileMenu">☰</button>
+
+            <div class="breadcrumb">
+                Workspace <span>/</span>
+                <strong id="breadcrumbTitle">Create brief</strong>
+            </div>
+
+            <div class="topbar-actions">
+                <span class="status-label">
+                    <span class="online-dot"></span>
+                    AI workspace
+                </span>
+                <button class="icon-button" id="themeToggle" title="Toggle dark mode">☾</button>
+            </div>
+        </header>
+
+        <div class="page-content">
+
+            <!-- CREATE BRIEF PAGE -->
+            <section class="page active" id="page-create">
+
+                <div class="welcome-row">
+                    <div>
+                        <div class="eyebrow">✦ AI-POWERED REQUIREMENT ANALYSIS</div>
+                        <h1>Turn ideas into <span class="gradient-text">clear briefs.</span></h1>
+                        <p class="page-subtitle">
+                            Bring clarity to every project before the work begins.
+                        </p>
+                    </div>
+                    <div class="welcome-decoration">✧</div>
+                </div>
+
+                <div class="workspace-grid">
+
+                    <section class="panel input-card">
+
+                        <div class="card-heading">
+                            <div>
+                                <div class="step-label">STEP 01</div>
+                                <h2>Describe your project</h2>
+                                <p>Start with the client's original request. We'll organize the details.</p>
+                            </div>
+                            <div class="heading-icon">✎</div>
+                        </div>
+
+                        <label for="projectRequest">
+                            Original client request <span class="required">*</span>
+                        </label>
+
+                        <textarea
+                            id="projectRequest"
+                            maxlength="12000"
+                            placeholder="Example: I want to create a website for my clothing business. Customers should be able to browse products, see prices and contact us. It should look modern and work on mobile phones..."
+                        ></textarea>
+
+                        <div class="textarea-footer">
+                            <button class="text-button" id="sampleBtn">✧ Use sample request</button>
+                            <span id="charCount">0 / 12,000</span>
+                        </div>
+
+                        <div class="form-divider"></div>
+
+                        <div class="section-heading">
+                            <div>
+                                <h3>Project context</h3>
+                                <p>Additional details help produce a more useful brief.</p>
+                            </div>
+                            <span class="optional-label">OPTIONAL</span>
+                        </div>
+
+                        <div class="form-grid">
+
+                            <div class="field">
+                                <label for="projectType">Project category</label>
+                                <select id="projectType">
+                                    <option>General</option>
+                                    <option>Website Development</option>
+                                    <option>E-commerce</option>
+                                    <option>Mobile Application</option>
+                                    <option>AI / Machine Learning</option>
+                                    <option>UI/UX Design</option>
+                                    <option>Software Development</option>
+                                    <option>Marketing</option>
+                                    <option>Other</option>
+                                </select>
+                            </div>
+
+                            <div class="field">
+                                <label for="complexity">Project complexity</label>
+                                <select id="complexity">
+                                    <option>Not specified</option>
+                                    <option>Beginner</option>
+                                    <option>Intermediate</option>
+                                    <option>Advanced</option>
+                                </select>
+                            </div>
+
+                            <div class="field">
+                                <label for="budget">Estimated budget</label>
+                                <input id="budget" type="text" placeholder="e.g. ₹20,000">
+                            </div>
+
+                            <div class="field">
+                                <label for="deadline">Expected deadline</label>
+                                <input id="deadline" type="text" placeholder="e.g. 30 days">
+                            </div>
+
+                            <div class="field full-width">
+                                <label for="audience">Target audience</label>
+                                <input id="audience" type="text" placeholder="Who will use this product?">
+                            </div>
+
+                            <div class="field full-width">
+                                <label for="technology">Preferred technologies</label>
+                                <input id="technology" type="text" placeholder="e.g. Python, React, Firebase">
+                            </div>
+
+                            <div class="field full-width">
+                                <label for="language">Brief language</label>
+                                <select id="language">
+                                    <option>English</option>
+                                    <option>Hindi</option>
+                                    <option>Marathi</option>
+                                </select>
+                            </div>
+
+                        </div>
+
+                        <button class="primary-button analyze-button" id="analyzeBtn">
+                            <span>✦</span>
+                            Analyze project request
+                            <span class="button-arrow">→</span>
+                        </button>
+
+                        <div class="error-box" id="errorBox"></div>
+
+                        <p class="privacy-note">
+                            ✧ Your API key stays on the server. Your request is analyzed by AI.
+                        </p>
+
+                    </section>
+
+                    <!-- RIGHT TIPS COLUMN -->
+                    <aside class="tips-column">
+
+                        <div class="panel tip-card">
+                            <div class="tip-icon purple">✧</div>
+                            <h3>What you'll get</h3>
+                            <p>A structured project brief that separates confirmed details from assumptions and unanswered questions.</p>
+
+                            <div class="tip-divider"></div>
+
+                            <div class="tip-point"><span>✓</span> Confirmed requirements</div>
+                            <div class="tip-point"><span>✓</span> Unclear requirements</div>
+                            <div class="tip-point"><span>✓</span> Missing information</div>
+                            <div class="tip-point"><span>✓</span> Client questions</div>
+                            <div class="tip-point"><span>✓</span> Project risk analysis</div>
+                        </div>
+
+                        <div class="panel tip-card example-card">
+                            <span class="example-label">QUICK TIP</span>
+                            <h3>Be as detailed as you can.</h3>
+                            <p>Even an informal client message is enough to get started. BRIEFREADY will identify what still needs clarification.</p>
+                        </div>
+
+                        <div class="panel mini-stat">
+                            <div class="mini-stat-icon">✦</div>
+                            <div>
+                                <strong>Evidence-based analysis</strong>
+                                <small>Original wording is used to support confirmed requirements.</small>
+                            </div>
+                        </div>
+
+                    </aside>
+                </div>
+
+                <!-- AI RESULTS -->
+                <section class="results-section hidden" id="resultsSection">
+
+                    <div class="results-heading">
+                        <div>
+                            <div class="eyebrow">✦ YOUR AI-GENERATED REPORT</div>
+                            <h2 id="resultTitle">Your project brief</h2>
+                            <p id="resultSummary"></p>
+                        </div>
+
+                        <div class="result-actions">
+                            <button class="secondary-button small-button" id="saveBtn">＋ Save</button>
+                            <button class="secondary-button small-button" id="copyBtn">Copy</button>
+                            <button class="secondary-button small-button" id="downloadBtn">↓ Download</button>
+                            <button class="secondary-button small-button" id="printBtn">Print / PDF</button>
+                        </div>
+                    </div>
+
+                    <div class="metric-grid">
+
+                        <div class="panel metric-card">
+                            <span>CONFIRMED REQUIREMENTS</span>
+                            <strong id="confirmedCount">0</strong>
+                            <small>Evidence-backed details</small>
+                        </div>
+
+                        <div class="panel metric-card">
+                            <span>MISSING INFORMATION</span>
+                            <strong id="missingCount">0</strong>
+                            <small>Decisions still needed</small>
+                        </div>
+
+                        <div class="panel metric-card">
+                            <span>BRIEF COMPLETENESS</span>
+                            <strong id="completeness">0%</strong>
+                            <small>Based on identified items</small>
+                        </div>
+
+                        <div class="panel metric-card">
+                            <span>PROJECT RISK</span>
+                            <strong id="riskMetric">—</strong>
+                            <small id="riskMetricNote">AI assessment</small>
+                        </div>
+
+                    </div>
+
+                    <div class="analysis-grid">
+
+                        <div class="panel analysis-card">
+                            <div class="analysis-card-heading">
+                                <div class="section-symbol green">✓</div>
+                                <div>
+                                    <h3>Confirmed requirements</h3>
+                                    <p>Details explicitly mentioned by the client</p>
+                                </div>
+                            </div>
+                            <div class="result-list" id="confirmedList"></div>
+                        </div>
+
+                        <div class="panel analysis-card">
+                            <div class="analysis-card-heading">
+                                <div class="section-symbol amber">◇</div>
+                                <div>
+                                    <h3>Assumptions</h3>
+                                    <p>Possible interpretations requiring confirmation</p>
+                                </div>
+                            </div>
+                            <div class="result-list" id="assumptionList"></div>
+                        </div>
+
+                        <div class="panel analysis-card">
+                            <div class="analysis-card-heading">
+                                <div class="section-symbol orange">!</div>
+                                <div>
+                                    <h3>Unclear requirements</h3>
+                                    <p>Vague or confusing parts of the request</p>
+                                </div>
+                            </div>
+                            <div class="result-list" id="unclearList"></div>
+                        </div>
+
+                        <div class="panel analysis-card">
+                            <div class="analysis-card-heading">
+                                <div class="section-symbol red">?</div>
+                                <div>
+                                    <h3>Missing information</h3>
+                                    <p>Important details the client has not supplied</p>
+                                </div>
+                            </div>
+                            <div class="result-list" id="missingList"></div>
+                        </div>
+
+                        <div class="panel analysis-card">
+                            <div class="analysis-card-heading">
+                                <div class="section-symbol purple">✧</div>
+                                <div>
+                                    <h3>Questions for the client</h3>
+                                    <p>Clarifications to collect before starting</p>
+                                </div>
+                            </div>
+                            <div class="result-list" id="questionsList"></div>
+                        </div>
+
+                        <div class="panel analysis-card">
+                            <div class="analysis-card-heading">
+                                <div class="section-symbol blue">☑</div>
+                                <div>
+                                    <h3>Suggested deliverables</h3>
+                                    <p>Track the work that needs confirmation</p>
+                                </div>
+                            </div>
+                            <div class="result-list" id="deliverablesList"></div>
+                        </div>
+
+                    </div>
+
+                    <div class="panel risk-panel">
+                        <div class="risk-content">
+                            <div class="risk-symbol">⚑</div>
+                            <div>
+                                <div class="eyebrow">PROJECT RISK OVERVIEW</div>
+                                <h3 id="riskLevel">Risk assessment</h3>
+                                <p id="riskNote"></p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="results-bottom">
+                        <button class="secondary-button" id="newAnalysisBtn">＋ Start a new analysis</button>
+                    </div>
+                </section>
+            </section>
+
+            <!-- DASHBOARD PAGE -->
+            <section class="page" id="page-dashboard">
+
+                <div class="page-intro">
+                    <div class="eyebrow">YOUR WORKSPACE</div>
+                    <h1>Dashboard</h1>
+                    <p>Get an overview of your saved project briefs.</p>
+                </div>
+
+                <div class="metric-grid dashboard-metrics">
+                    <div class="panel metric-card">
+                        <span>SAVED PROJECTS</span>
+                        <strong id="dashTotal">0</strong>
+                        <small>Total briefs saved in this browser</small>
+                    </div>
+
+                    <div class="panel metric-card">
+                        <span>HIGH-RISK PROJECTS</span>
+                        <strong id="dashRisk">0</strong>
+                        <small>Projects requiring attention</small>
+                    </div>
+
+                    <div class="panel metric-card">
+                        <span>AVERAGE COMPLETENESS</span>
+                        <strong id="dashCompleteness">—</strong>
+                        <small>Across saved briefs</small>
+                    </div>
+                </div>
+
+                <div class="panel saved-panel">
+                    <div class="section-heading">
+                        <div>
+                            <h2>Recent projects</h2>
+                            <p>Your recently saved project briefs.</p>
+                        </div>
+                        <button class="secondary-button small-button" data-page="saved">View all →</button>
+                    </div>
+                    <div class="saved-list" id="recentProjects"></div>
+                </div>
+
+            </section>
+
+            <!-- SAVED PROJECTS PAGE -->
+            <section class="page" id="page-saved">
+
+                <div class="page-intro">
+                    <div class="eyebrow">YOUR PROJECT LIBRARY</div>
+                    <h1>Saved projects</h1>
+                    <p>Find and reopen your previously saved briefs.</p>
+                </div>
+
+                <div class="panel saved-toolbar">
+                    <input type="search" id="searchSaved" placeholder="Search saved projects...">
+                    <span id="savedCount">0 projects</span>
+                </div>
+
+                <div class="panel" id="savedProjects"></div>
+
+            </section>
+
+            <!-- INSIGHTS PAGE -->
+            <section class="page" id="page-insights">
+
+                <div class="page-intro">
+                    <div class="eyebrow">PROJECT INTELLIGENCE</div>
+                    <h1>Project insights</h1>
+                    <p>Understand the quality and risks of your saved project briefs.</p>
+                </div>
+
+                <div class="metric-grid dashboard-metrics">
+
+                    <div class="panel metric-card">
+                        <span>PROJECTS ANALYZED</span>
+                        <strong id="insightTotal">0</strong>
+                        <small>Saved project briefs</small>
+                    </div>
+
+                    <div class="panel metric-card">
+                        <span>HIGH-RISK PROJECTS</span>
+                        <strong id="insightRisk">0</strong>
+                        <small>Require further clarification</small>
+                    </div>
+
+                    <div class="panel metric-card">
+                        <span>AVERAGE COMPLETENESS</span>
+                        <strong id="insightComplete">—</strong>
+                        <small>Across saved briefs</small>
+                    </div>
+
+                </div>
+
+                <div class="panel insight-note">
+                    <div class="section-symbol purple">✧</div>
+                    <div>
+                        <h3>Why project clarity matters</h3>
+                        <p>
+                            Missing requirements and unclear expectations can lead to
+                            delays, rework and disagreements. BRIEFREADY AI helps identify
+                            these issues before project development begins.
+                        </p>
+                    </div>
+                </div>
+
+            </section>
+
+        </div>
+
+        <footer class="footer">
+            BRIEFREADY AI <span>✦</span> Turning unclear requests into clear project briefs.
+        </footer>
+
+    </main>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="{{ url_for('static', filename='js/script.js') }}"></script>
+</body>
+</html>
