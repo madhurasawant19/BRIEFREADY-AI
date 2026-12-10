@@ -45,6 +45,17 @@
         window.briefreadyGetOriginalRequest()) || '';
   }
 
+  function hasGeneratedBrief() {
+    const brief = currentBrief();
+    const results = $('resultsSection');
+
+    return Boolean(
+      brief &&
+      results &&
+      !results.classList.contains('hidden')
+    );
+  }
+
   // -----------------------------
   // API helper
   // -----------------------------
@@ -97,7 +108,13 @@
     return node;
   }
 
-  function addButton(parent, label, action, secondary = true) {
+  function addButton(
+    parent,
+    label,
+    action,
+    secondary = true,
+    initiallyDisabled = false
+  ) {
     const button = make(
       'button',
       secondary
@@ -107,9 +124,10 @@
     );
 
     button.type = 'button';
+    button.disabled = initiallyDisabled;
 
     button.addEventListener('click', async () => {
-      if (busy) return;
+      if (busy || button.disabled) return;
 
       busy = true;
       button.disabled = true;
@@ -137,14 +155,20 @@
 
     if (node) return node;
 
-    const results = $('resultsSection');
+    const page = $('page-create');
 
-    if (!results) return null;
+    const workspace = page
+      ? page.querySelector('.workspace-grid')
+      : null;
+
+    if (!workspace) return null;
 
     node = make('section', 'panel round3-panel');
     node.id = 'briefreadyRound3Panel';
 
-    results.appendChild(node);
+    // Display collaboration below the project input
+    // and tips, before the AI-generated results.
+    workspace.insertAdjacentElement('afterend', node);
 
     return node;
   }
@@ -156,7 +180,7 @@
   async function saveCurrentProject(saveVersion = true) {
     const brief = currentBrief();
 
-    if (!brief) {
+    if (!brief || !hasGeneratedBrief()) {
       throw new Error('Analyze a request before saving a project.');
     }
 
@@ -178,8 +202,10 @@
     let data;
 
     try {
+      // Keep the project ID as a string.
+      // Do not convert 32-character hexadecimal IDs to numbers.
       data = await createOrUpdate(
-        projectId ? Number(projectId) : null
+        projectId ? String(projectId) : null
       );
     } catch (error) {
       if (projectId && isNotFound(error)) {
@@ -207,7 +233,7 @@
   // -----------------------------
 
   async function ensureProject() {
-    if (!currentBrief()) {
+    if (!currentBrief() || !hasGeneratedBrief()) {
       throw new Error('Analyze a request first.');
     }
 
@@ -223,7 +249,7 @@
   // -----------------------------
 
   async function createClientLink(host) {
-    let id = await ensureProject();
+    const id = await ensureProject();
     let result;
 
     try {
@@ -245,11 +271,12 @@
 
       // Create a new project.
       await saveCurrentProject(false);
-      id = String(projectId);
+
+      const newId = String(projectId);
 
       // Generate a new client link.
       result = await api(
-        `/api/projects/${id}/share`,
+        `/api/projects/${newId}/share`,
         {
           method: 'POST',
           body: '{}'
@@ -318,12 +345,15 @@
 
     host.replaceChildren();
 
+    const briefReady = hasGeneratedBrief();
+    const projectSaved = Boolean(projectId && briefReady);
+
     const heading = make('div', 'round3-heading');
     const intro = make('div');
 
     intro.append(
       make('span', 'eyebrow', 'COLLABORATION'),
-      make('h2', '', 'Project workspace'),
+      make('h2', '', 'Client Collaboration'),
       make(
         'p',
         '',
@@ -336,55 +366,102 @@
 
     const actions = make('div', 'round3-actions');
 
-    addButton(actions, 'Save / Sync project', async () => {
-      await saveCurrentProject(true);
-      toast('Latest brief and version saved.');
-      await renderPanel();
-    });
+    // Save is available once an AI-generated brief exists.
+    addButton(
+      actions,
+      'Save / Sync project',
+      async () => {
+        await saveCurrentProject(true);
 
-    addButton(actions, 'Create client link', async () => {
-      await createClientLink(host);
-    });
+        toast('Latest brief and version saved.');
 
-    addButton(actions, 'Revoke client link', async () => {
-      const id = await ensureProject();
+        await renderPanel();
+      },
+      false,
+      !briefReady
+    );
 
-      await api(
-        `/api/projects/${id}/share`,
-        {
-          method: 'DELETE'
-        }
-      );
+    // Other actions require a saved project.
+    addButton(
+      actions,
+      'Create client link',
+      async () => {
+        await createClientLink(host);
+      },
+      true,
+      !projectSaved
+    );
 
-      const share = host.querySelector('.round3-share');
+    addButton(
+      actions,
+      'Revoke client link',
+      async () => {
+        const id = await ensureProject();
 
-      if (share) share.remove();
+        await api(
+          `/api/projects/${id}/share`,
+          {
+            method: 'DELETE'
+          }
+        );
 
-      toast('Client link revoked.');
-    });
+        const share = host.querySelector('.round3-share');
 
-    addButton(actions, 'Review client responses', async () => {
-      await showResponses(host);
-    });
+        if (share) share.remove();
 
-    addButton(actions, 'Validate brief', async () => {
-      await showValidation(host);
-    });
+        toast('Client link revoked.');
+      },
+      true,
+      !projectSaved
+    );
 
-    addButton(actions, 'Version history', async () => {
-      await showVersions(host);
-    });
+    addButton(
+      actions,
+      'Review client responses',
+      async () => {
+        await showResponses(host);
+      },
+      true,
+      !projectSaved
+    );
+
+    addButton(
+      actions,
+      'Validate brief',
+      async () => {
+        await showValidation(host);
+      },
+      true,
+      !projectSaved
+    );
+
+    addButton(
+      actions,
+      'Version history',
+      async () => {
+        await showVersions(host);
+      },
+      true,
+      !projectSaved
+    );
 
     host.appendChild(actions);
 
+    let helpText;
+
+    if (!briefReady) {
+      helpText =
+        'This collaboration panel is ready. First generate your AI project brief. Then save it to activate client collaboration.';
+    } else if (!projectId) {
+      helpText =
+        'Your AI brief is ready. Select Save / Sync project to create and save your project before using collaboration features.';
+    } else {
+      helpText =
+        `Active project ID: ${projectId}. Your project is saved. Use Save / Sync after editing the brief.`;
+    }
+
     host.appendChild(
-      make(
-        'p',
-        'round3-help',
-        projectId
-          ? `Active project ID: ${projectId}. Save / Sync after editing the brief.`
-          : 'Your project will be created when you save it or create a client link.'
-      )
+      make('p', 'round3-help', helpText)
     );
   }
 
@@ -652,7 +729,7 @@
   }
 
   // Detect successful AI analysis.
-  // Reset old project ID and display workspace.
+  // Reset old project ID and update collaboration buttons.
 
   window.fetch = async (...args) => {
     const response = await originalFetch(...args);
@@ -680,21 +757,37 @@
     return response;
   };
 
-  // Detect brief edits.
+  // -----------------------------
+  // Detect brief edits
+  // -----------------------------
 
   document.addEventListener(
     'briefready:brief-updated',
     () => {
-      const note = document.querySelector(
-        '#briefreadyRound3Panel .round3-help'
-      );
-
-      if (note) {
-        note.textContent =
-          'Brief edited. Select "Save / Sync project" to persist the latest changes.';
-      }
+      renderPanel();
     }
   );
+
+  // -----------------------------
+  // Detect new analysis button
+  // -----------------------------
+
+  const newAnalysisButton = $('newAnalysisBtn');
+
+  if (newAnalysisButton) {
+    newAnalysisButton.addEventListener('click', () => {
+      projectId = null;
+      localStorage.removeItem(PROJECT_KEY);
+
+      setTimeout(() => {
+        renderPanel();
+      }, 50);
+    });
+  }
+
+  // -----------------------------
+  // Initialize panel
+  // -----------------------------
 
   document.addEventListener(
     'DOMContentLoaded',
