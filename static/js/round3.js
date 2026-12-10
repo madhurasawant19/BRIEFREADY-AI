@@ -215,7 +215,7 @@
       await saveCurrentProject(false);
     }
 
-    return Number(projectId);
+    return String(projectId);
   }
 
   // -----------------------------
@@ -245,7 +245,7 @@
 
       // Create a new project.
       await saveCurrentProject(false);
-      id = Number(projectId);
+      id = String(projectId);
 
       // Generate a new client link.
       result = await api(

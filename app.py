@@ -48,7 +48,7 @@ db = SQLAlchemy(app)
 # =========================================================
 
 class Project(db.Model):
-    id = db.Column(db.Integer, primary_key=True)
+    id = db.Column(db.String(36), primary_key=True)
 
     title = db.Column(
         db.String(255),
@@ -78,7 +78,12 @@ class Project(db.Model):
         db.DateTime(timezone=True),
         nullable=True
     )
-
+    share_active = db.Column(
+    db.Boolean,
+    nullable=False,
+    default=False,
+    server_default=db.false()
+)
     active = db.Column(
         db.Boolean,
         default=True,
@@ -115,10 +120,10 @@ class BriefVersion(db.Model):
     id = db.Column(db.Integer, primary_key=True)
 
     project_id = db.Column(
-        db.Integer,
-        db.ForeignKey("project.id"),
-        nullable=False
-    )
+    db.String(36),
+    db.ForeignKey("project.id"),
+    nullable=False
+)
 
     version_number = db.Column(
         db.Integer,
@@ -145,9 +150,10 @@ class ClarificationQuestion(db.Model):
     id = db.Column(db.Integer, primary_key=True)
 
     project_id = db.Column(
-        db.Integer,
-        db.ForeignKey("project.id"),
-        nullable=False
+    db.String(36),
+    db.ForeignKey("project.id"),
+    nullable=False
+
     )
 
     question = db.Column(db.Text, nullable=False)
@@ -299,9 +305,10 @@ def update_project_brief(
 # FIXED CLIENT PROJECT LOOKUP
 def get_shared_project(token):
     project = Project.query.filter_by(
-        share_token=token,
-        active=True
-    ).first()
+    share_token=token,
+    active=True,
+    share_active=True
+).first()
 
     if not project:
         return None
@@ -733,7 +740,7 @@ def create_or_update_project():
         try:
             project = db.session.get(
                 Project,
-                int(project_id)
+                str(project_id)
             )
         except (ValueError, TypeError):
             project = None
@@ -807,7 +814,7 @@ def create_or_update_project():
         else:
 
             project = Project(
-                id=generate_sqlite_id(Project),
+    id=secrets.token_hex(16),
 
                 title=str(
                     brief.get("project_title")
@@ -932,7 +939,7 @@ def list_projects():
 # GET ONE PROJECT
 # =========================================================
 
-@app.get("/api/projects/<int:project_id>")
+@app.get("/api/projects/<string:project_id>")
 def get_project(project_id):
     project = get_project_or_404(project_id)
 
@@ -968,7 +975,7 @@ def get_project(project_id):
 # UPDATE PROJECT
 # =========================================================
 
-@app.put("/api/projects/<int:project_id>")
+@app.put("/api/projects/<string:project_id>")
 def update_project(project_id):
     project = get_project_or_404(project_id)
 
@@ -1004,7 +1011,7 @@ def update_project(project_id):
 # CREATE CLIENT SHARE LINK
 # =========================================================
 
-@app.post("/api/projects/<int:project_id>/share")
+@app.post("/api/projects/<string:project_id>/share")
 def create_share_link(project_id):
     project = get_project_or_404(project_id)
 
@@ -1023,6 +1030,7 @@ def create_share_link(project_id):
     project.share_expires_at = (
         utcnow() + timedelta(days=30)
     )
+    project.share_active = True
 
     db.session.commit()
 
@@ -1045,7 +1053,7 @@ def create_share_link(project_id):
 # REVOKE CLIENT LINK
 # =========================================================
 
-@app.delete("/api/projects/<int:project_id>/share")
+@app.delete("/api/projects/<string:project_id>/share")
 def revoke_share_link(project_id):
     project = get_project_or_404(project_id)
 
@@ -1057,6 +1065,7 @@ def revoke_share_link(project_id):
 
     project.share_token = None
     project.share_expires_at = None
+    project.share_active = False
 
     db.session.commit()
 
@@ -1070,7 +1079,7 @@ def revoke_share_link(project_id):
 # LIST CLIENT RESPONSES
 # =========================================================
 
-@app.get("/api/projects/<int:project_id>/responses")
+@app.get("/api/projects/<string:project_id>/responses")
 def list_responses(project_id):
     project = get_project_or_404(project_id)
 
@@ -1095,7 +1104,7 @@ def list_responses(project_id):
 # =========================================================
 
 @app.post(
-    "/api/projects/<int:project_id>/questions/"
+    "/api/projects/<string:project_id>/questions/"
     "<int:question_id>/review"
 )
 def review_response(project_id, question_id):
@@ -1169,7 +1178,7 @@ def review_response(project_id, question_id):
 # SAVE VERSION
 # =========================================================
 
-@app.post("/api/projects/<int:project_id>/versions")
+@app.post("/api/projects/<string:project_id>/versions")
 def save_version(project_id):
     project = get_project_or_404(project_id)
 
@@ -1209,7 +1218,7 @@ def save_version(project_id):
 # LIST VERSIONS
 # =========================================================
 
-@app.get("/api/projects/<int:project_id>/versions")
+@app.get("/api/projects/<string:project_id>/versions")
 def list_versions(project_id):
     project = get_project_or_404(project_id)
 
@@ -1234,7 +1243,7 @@ def list_versions(project_id):
 # =========================================================
 
 @app.post(
-    "/api/projects/<int:project_id>/versions/"
+    "/api/projects/<string:project_id>/versions/"
     "<int:version_id>/restore"
 )
 def restore_version(project_id, version_id):
@@ -1282,7 +1291,7 @@ def restore_version(project_id, version_id):
 # VALIDATE PROJECT
 # =========================================================
 
-@app.post("/api/projects/<int:project_id>/validate")
+@app.post("/api/projects/<string:project_id>/validate")
 def validate_project(project_id):
     project = get_project_or_404(project_id)
 
