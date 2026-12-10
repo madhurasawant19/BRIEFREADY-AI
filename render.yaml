@@ -9,4 +9,13 @@ services:
       - key: GEMINI_API_KEY
         sync: false
       - key: GEMINI_MODEL
-        value: gemini-2.5-flash
+        value: gemini-3.5-flash-lite
+      - key: DATABASE_URL
+        fromDatabase:
+          name: briefready-db
+          property: connectionString
+
+databases:
+  - name: briefready-db
+    databaseName: briefready
+    user: briefready_user

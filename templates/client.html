@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Client Clarifications | BRIEFREADY AI</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            background: #f5f7fb;
+            color: #172033;
+            font-family: Arial, sans-serif;
+            line-height: 1.5;
+        }
+
+        .wrap {
+            max-width: 760px;
+            margin: 48px auto;
+            padding: 0 18px;
+        }
+
+        .card {
+            background: white;
+            border: 1px solid #e4e8f0;
+            border-radius: 16px;
+            padding: 28px;
+            margin: 18px 0;
+            box-shadow: 0 8px 28px #15213b0b;
+        }
+
+        h1 {
+            font-size: 28px;
+            margin: 0 0 8px;
+        }
+
+        .muted {
+            color: #647087;
+        }
+
+        .question {
+            padding: 18px 0;
+            border-top: 1px solid #edf0f5;
+        }
+
+        .question label {
+            font-weight: bold;
+            display: block;
+            margin-bottom: 8px;
+        }
+
+        textarea {
+            width: 100%;
+            min-height: 100px;
+            padding: 12px;
+            border: 1px solid #ccd4e1;
+            border-radius: 9px;
+            font: inherit;
+            resize: vertical;
+        }
+
+        button {
+            background: #263eaa;
+            color: white;
+            border: 0;
+            border-radius: 9px;
+            padding: 13px 20px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        button:disabled {
+            opacity: 0.6;
+        }
+
+        .notice {
+            padding: 12px;
+            border-radius: 9px;
+            background: #eef3ff;
+            margin-top: 14px;
+            display: none;
+        }
+
+        .brand {
+            font-size: 13px;
+            font-weight: bold;
+            letter-spacing: 1.5px;
+            color: #4258b5;
+            margin-bottom: 14px;
+        }
+    </style>
+</head>
+
+<body>
+
+<main class="wrap">
+
+    <div class="brand">
+        BRIEFREADY AI · CLIENT PORTAL
+    </div>
+
+    {% if unavailable %}
+
+        <section class="card">
+
+            <h1>Link unavailable</h1>
+
+            <p class="muted">
+                This clarification link may have expired
+                or been revoked. Please contact the
+                project team for a new link.
+            </p>
+
+        </section>
+
+    {% else %}
+
+        <section class="card">
+
+            <h1>Project clarification</h1>
+
+            <p class="muted">
+                Project:
+                <strong>{{ title }}</strong>
+            </p>
+
+            <p>
+                Please answer the questions below.
+                Your responses will be sent to the
+                project team for review.
+            </p>
+
+            <p>
+                Your responses will not automatically
+                change the project requirements.
+            </p>
+
+            <form id="answersForm">
+
+                {% for q in questions %}
+
+                    <div class="question">
+
+                        <label for="q{{ q.id }}">
+                            {{ loop.index }}. {{ q.question }}
+                        </label>
+
+                        {% if q.reason %}
+
+                            <p class="muted">
+                                {{ q.reason }}
+                            </p>
+
+                        {% endif %}
+
+                        <textarea
+                            id="q{{ q.id }}"
+                            data-question-id="{{ q.id }}"
+                            maxlength="5000"
+                            placeholder="Type your answer..."
+                        ></textarea>
+
+                    </div>
+
+                {% endfor %}
+
+                {% if questions %}
+
+                    <button
+                        id="submitBtn"
+                        type="submit"
+                    >
+                        Submit answers
+                    </button>
+
+                {% else %}
+
+                    <p class="muted">
+                        There are no unanswered questions
+                        at the moment.
+                    </p>
+
+                {% endif %}
+
+            </form>
+
+            <div
+                id="notice"
+                class="notice"
+                role="status"
+            ></div>
+
+        </section>
+
+    {% endif %}
+
+    <p
+        class="muted"
+        style="text-align:center;font-size:13px"
+    >
+        Powered by BRIEFREADY AI ·
+        Responses are reviewed by the project team.
+    </p>
+
+</main>
+
+{% if not unavailable and questions %}
+
+<script>
+
+document
+    .getElementById("answersForm")
+    .addEventListener("submit", async function(event) {
+
+        event.preventDefault();
+
+        const fields = [
+            ...document.querySelectorAll(
+                "textarea[data-question-id]"
+            )
+        ];
+
+        const answers = fields
+            .filter(field => field.value.trim())
+            .map(field => ({
+                question_id: Number(
+                    field.dataset.questionId
+                ),
+                response: field.value.trim()
+            }));
+
+        const notice = document.getElementById("notice");
+
+        if (answers.length === 0) {
+
+            notice.textContent =
+                "Please answer at least one question.";
+
+            notice.style.display = "block";
+
+            return;
+        }
+
+        const button =
+            document.getElementById("submitBtn");
+
+        button.disabled = true;
+
+        try {
+
+            const response = await fetch(
+                "/api/client/{{ token }}/responses",
+                {
+                    method: "POST",
+
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+
+                    body: JSON.stringify({
+                        answers: answers
+                    })
+                }
+            );
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(
+                    data.error || "Could not submit answers."
+                );
+            }
+
+            notice.textContent =
+                "Thank you. Your answers have been submitted.";
+
+            fields.forEach(field => {
+                field.disabled = true;
+            });
+
+            button.style.display = "none";
+
+        } catch (error) {
+
+            notice.textContent = error.message;
+
+            button.disabled = false;
+
+        }
+
+        notice.style.display = "block";
+
+    });
+
+</script>
+
+{% endif %}
+
+</body>
+</html>

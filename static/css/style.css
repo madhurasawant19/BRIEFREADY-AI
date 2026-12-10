@@ -8,3 +8,100 @@
 @media print{.sidebar,.topbar,.footer,.result-actions,.results-bottom,.toast{display:none!important}.main-area{margin:0}.page-content{padding:0}.page:not(#page-create),.welcome-row,.workspace-grid{display:none!important}.results-section{display:block!important}.panel{box-shadow:none;break-inside:avoid}.analysis-grid{grid-template-columns:1fr 1fr}}
 
 .hidden{display:none!important}
+/* ROUND 3 FEATURES */
+
+.round3-panel {
+    margin-top: 22px;
+    padding: 24px;
+}
+
+.round3-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 15px;
+    margin-bottom: 18px;
+}
+
+.round3-heading h2 {
+    font: 800 19px 'Manrope', sans-serif;
+    margin: 7px 0;
+}
+
+.round3-heading p {
+    color: var(--muted);
+    font-size: 11px;
+}
+
+.round3-status {
+    font-size: 10px;
+    color: var(--green);
+    font-weight: 800;
+}
+
+.round3-status.round3-error {
+    color: var(--red);
+}
+
+.round3-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 9px;
+    margin: 14px 0;
+}
+
+.round3-actions button:disabled {
+    opacity: .5;
+    cursor: not-allowed;
+}
+
+.round3-share,
+.round3-output,
+.round3-response-card {
+    padding: 16px;
+    margin-top: 13px;
+    border: 1px solid var(--line);
+    border-radius: 11px;
+    background: var(--surface-2);
+    overflow-wrap: anywhere;
+}
+
+.round3-share strong,
+.round3-share p,
+.round3-share small {
+    display: block;
+    margin-bottom: 9px;
+}
+
+.round3-share p {
+    color: var(--primary);
+    font-size: 12px;
+    word-break: break-all;
+}
+
+.round3-share small,
+.round3-response-card small {
+    color: var(--muted);
+    font-size: 10px;
+}
+
+.round3-response-card strong {
+    display: block;
+    margin-bottom: 8px;
+    font-size: 12px;
+}
+
+.round3-response-card p {
+    margin: 6px 0;
+    font-size: 11px;
+}
+
+.round3-readiness {
+    font-weight: 800;
+}
+
+@media (max-width: 600px) {
+    .round3-heading {
+        flex-direction: column;
+    }
+}
