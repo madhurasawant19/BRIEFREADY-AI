@@ -167,6 +167,21 @@ class ClarificationQuestion(db.Model):
 # HELPER FUNCTIONS
 # =========================================================
 
+def generate_sqlite_id(model):
+    """
+    Generate an ID manually for existing SQLite tables
+    whose primary-key columns do not auto-increment.
+    PostgreSQL continues using its normal ID generation.
+    """
+    if db.engine.dialect.name == "sqlite":
+        current_max = (
+            db.session.query(db.func.max(model.id)).scalar()
+            or 0
+        )
+        return current_max + 1
+
+    return None
+
 def utcnow():
     return datetime.now(timezone.utc)
 
@@ -233,9 +248,16 @@ def next_version_number(project):
 
 def create_snapshot(project, brief, note="Saved brief"):
     version = BriefVersion(
+        id=generate_sqlite_id(BriefVersion),
+
         project_id=project.id,
         version_number=next_version_number(project),
-        brief_json=json.dumps(brief, ensure_ascii=False),
+
+        brief_json=json.dumps(
+            brief,
+            ensure_ascii=False
+        ),
+
         change_note=(note or "Saved brief")[:500]
     )
 
@@ -704,7 +726,6 @@ def create_or_update_project():
         }), 400
 
     project_id = data.get("project_id")
-
     project = None
 
     if project_id:
@@ -716,124 +737,146 @@ def create_or_update_project():
         except (ValueError, TypeError):
             project = None
 
-    # Update an existing active project.
-    if project and project.active:
+    try:
+        # UPDATE EXISTING PROJECT
+        if project and project.active:
 
-        project.original_request = original
+            project.original_request = original
+            brief["original_request"] = original
 
-        brief["original_request"] = original
+            project.brief_json = json.dumps(
+                brief,
+                ensure_ascii=False
+            )
 
-        project.brief_json = json.dumps(
-            brief,
-            ensure_ascii=False
-        )
+            project.title = str(
+                brief.get("project_title")
+                or project.title
+                or "Untitled project"
+            )[:255]
 
-        project.title = str(
-            brief.get("project_title")
-            or project.title
-            or "Untitled project"
-        )[:255]
+            project.updated_at = utcnow()
 
-        project.updated_at = utcnow()
+            existing_questions = {
+                (q.question or "").strip().casefold()
+                for q in project.questions
+            }
 
-        existing_questions = {
-            (q.question or "").strip().casefold()
-            for q in project.questions
-        }
+            for item in brief.get("client_questions") or []:
+                item = item or {}
 
-        for item in brief.get("client_questions") or []:
-            item = item or {}
+                question_text = str(
+                    item.get("question", "")
+                ).strip()
 
-            question_text = str(
-                item.get("question", "")
-            ).strip()
-
-            if (
-                question_text
-                and question_text.casefold()
-                not in existing_questions
-            ):
-                db.session.add(
-                    ClarificationQuestion(
-                        project_id=project.id,
-                        question=question_text,
-                        reason=str(
-                            item.get("reason", "")
-                        ).strip(),
-                        status="Awaiting response"
+                if (
+                    question_text
+                    and question_text.casefold()
+                    not in existing_questions
+                ):
+                    db.session.add(
+                        ClarificationQuestion(
+                            id=generate_sqlite_id(
+                                ClarificationQuestion
+                            ),
+                            project_id=project.id,
+                            question=question_text,
+                            reason=str(
+                                item.get("reason", "")
+                            ).strip(),
+                            status="Awaiting response"
+                        )
                     )
+
+                    existing_questions.add(
+                        question_text.casefold()
+                    )
+
+            if data.get("save_version", True):
+                create_snapshot(
+                    project,
+                    brief,
+                    data.get("change_note")
+                    or "Updated project brief"
                 )
 
-                existing_questions.add(
-                    question_text.casefold()
-                )
+            db.session.commit()
 
-        if data.get("save_version", True):
+        # CREATE NEW PROJECT
+        else:
+
+            project = Project(
+                id=generate_sqlite_id(Project),
+
+                title=str(
+                    brief.get("project_title")
+                    or "Untitled project"
+                )[:255],
+
+                original_request=original,
+
+                brief_json=json.dumps(
+                    brief,
+                    ensure_ascii=False
+                ),
+
+                share_token=None,
+                active=True
+            )
+
+            db.session.add(project)
+
+            # Ensure the project ID is available.
+            db.session.flush()
+
+            for item in brief.get("client_questions") or []:
+                item = item or {}
+
+                question_text = str(
+                    item.get("question", "")
+                ).strip()
+
+                if question_text:
+                    db.session.add(
+                        ClarificationQuestion(
+                            id=generate_sqlite_id(
+                                ClarificationQuestion
+                            ),
+                            project_id=project.id,
+                            question=question_text,
+                            reason=str(
+                                item.get("reason", "")
+                            ).strip(),
+                            status="Awaiting response"
+                        )
+                    )
+
             create_snapshot(
                 project,
                 brief,
-                data.get("change_note")
-                or "Updated project brief"
+                "Initial AI-generated brief"
             )
 
-        db.session.commit()
+            db.session.commit()
 
-    # Create a new project if no valid project exists.
-    else:
+        return jsonify({
+            "success": True,
+            "project_id": project.id,
+            "title": project.title,
+            "brief": brief_dict(project)
+        })
 
-        project = Project(
-            title=str(
-                brief.get("project_title")
-                or "Untitled project"
-            )[:255],
+    except Exception:
+        db.session.rollback()
+        app.logger.exception("Project save failed")
 
-            original_request=original,
-
-            brief_json=json.dumps(
-                brief,
-                ensure_ascii=False
-            ),
-
-            share_token=None,
-            active=True
-        )
-
-        db.session.add(project)
-        db.session.flush()
-
-        for item in brief.get("client_questions") or []:
-            item = item or {}
-
-            question_text = str(
-                item.get("question", "")
-            ).strip()
-
-            if question_text:
-                db.session.add(
-                    ClarificationQuestion(
-                        project_id=project.id,
-                        question=question_text,
-                        reason=str(
-                            item.get("reason", "")
-                        ).strip(),
-                        status="Awaiting response"
-                    )
-                )
-
-        create_snapshot(
-            project,
-            brief,
-            "Initial AI-generated brief"
-        )
-
-        db.session.commit()
-
-    return jsonify({
-        "success": True,
-        "project_id": project.id,
-        "title": project.title,
-        "brief": brief_dict(project)
-    })
+        return jsonify({
+            "success": False,
+            "error": (
+                "Unable to save the project. "
+                "Please try again."
+            )
+        }), 500
 
 
 # =========================================================
