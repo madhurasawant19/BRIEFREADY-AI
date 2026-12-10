@@ -105,3 +105,39 @@
         flex-direction: column;
     }
 }
+/* BRIEFREADY collaboration workspace */
+
+.round3-help {
+    font-size: 10px;
+    color: var(--muted);
+    margin-top: 12px;
+}
+
+.round3-output h3 {
+    font: 750 14px 'Manrope', sans-serif;
+    margin-bottom: 12px;
+}
+
+.round3-output > p {
+    font-size: 11px;
+    color: var(--muted);
+    margin: 7px 0;
+}
+
+.round3-output .round3-readiness {
+    font-weight: 800;
+    color: var(--primary);
+    font-size: 15px;
+}
+
+.round3-output .round3-response-card {
+    margin: 10px 0;
+}
+
+.round3-response-card .round3-actions {
+    margin-top: 10px;
+}
+
+.round3-response-card .round3-actions .secondary-button {
+    width: auto;
+}
