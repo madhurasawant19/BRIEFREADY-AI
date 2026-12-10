@@ -1460,8 +1460,31 @@ def submit_client_responses(token):
 # DATABASE INITIALIZATION
 # =========================================================
 
+
+from sqlalchemy import inspect, text
+
 with app.app_context():
     db.create_all()
+
+    # Add missing columns to existing databases.
+    inspector = inspect(db.engine)
+
+    project_columns = {
+        column["name"]
+        for column in inspector.get_columns("project")
+    }
+
+    if "active" not in project_columns:
+        with db.engine.begin() as connection:
+            connection.execute(
+                text(
+                    "ALTER TABLE project "
+                    "ADD COLUMN active BOOLEAN NOT NULL DEFAULT TRUE"
+                )
+            )
+
+        print("Database migration: added project.active")
+
 
 
 # =========================================================
