@@ -167,20 +167,21 @@ class ClarificationQuestion(db.Model):
 # HELPER FUNCTIONS
 # =========================================================
 
-def generate_sqlite_id(model):
-    """
-    Generate an ID manually for existing SQLite tables
-    whose primary-key columns do not auto-increment.
-    PostgreSQL continues using its normal ID generation.
-    """
-    if db.engine.dialect.name == "sqlite":
-        current_max = (
-            db.session.query(db.func.max(model.id)).scalar()
-            or 0
-        )
-        return current_max + 1
 
-    return None
+def generate_sqlite_id(model):
+    if db.engine.dialect.name != "sqlite":
+        return None
+
+    db.session.flush()
+
+    current_max = db.session.query(
+        db.func.max(model.id)
+    ).scalar()
+
+    # SQLite may return the ID as a string.
+    current_max = int(current_max or 0)
+
+    return current_max + 1
 
 def utcnow():
     return datetime.now(timezone.utc)
