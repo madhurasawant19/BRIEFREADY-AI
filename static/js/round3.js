@@ -2,620 +2,707 @@
 (() => {
   'use strict';
 
-  const STORAGE_KEY = 'briefready_round3_project_id';
-  const BRIEF_KEY = 'briefready_round3_current_brief';
-  const REQUEST_KEY = 'briefready_round3_original_request';
-
-  let currentProjectId = localStorage.getItem(STORAGE_KEY);
-  let currentBrief = null;
-  let currentRequest = localStorage.getItem(REQUEST_KEY) || '';
-  let shareUrl = '';
-
-  try {
-    currentBrief = JSON.parse(localStorage.getItem(BRIEF_KEY));
-  } catch {
-    currentBrief = null;
-  }
-
+  const PROJECT_KEY = 'briefready_round3_project_id';
   const $ = (id) => document.getElementById(id);
 
+  let projectId = localStorage.getItem(PROJECT_KEY);
+  let busy = false;
+
+  const originalFetch = window.fetch.bind(window);
+
+  // -----------------------------
+  // Notifications
+  // -----------------------------
+
+  function toast(message) {
+    const node = $('toast');
+
+    if (node) {
+      node.textContent = message;
+      node.classList.add('show');
+
+      setTimeout(() => {
+        node.classList.remove('show');
+      }, 2600);
+    } else {
+      window.alert(message);
+    }
+  }
+
+  // -----------------------------
+  // Current brief
+  // -----------------------------
+
+  function currentBrief() {
+    return typeof window.briefreadyGetCurrentBrief === 'function'
+      ? window.briefreadyGetCurrentBrief()
+      : null;
+  }
+
+  function currentRequest(brief) {
+    return (brief && brief.original_request) ||
+      (window.briefreadyGetOriginalRequest &&
+        window.briefreadyGetOriginalRequest()) || '';
+  }
+
+  // -----------------------------
+  // API helper
+  // -----------------------------
+
   async function api(url, options = {}) {
-    const response = await fetch(url, {
-      ...options,
-      headers: {
-        'Content-Type': 'application/json',
-        ...(options.headers || {})
-      }
-    });
+    const headers = Object.assign(
+      { 'Content-Type': 'application/json' },
+      options.headers || {}
+    );
+
+    const response = await originalFetch(
+      url,
+      Object.assign({}, options, { headers })
+    );
 
     const data = await response.json().catch(() => ({}));
 
-    if (!response.ok) {
-      throw new Error(data.error || `Request failed (${response.status})`);
+    if (!response.ok || data.success === false) {
+      const error = new Error(
+        data.error || `Request failed (${response.status}).`
+      );
+
+      error.status = response.status;
+      throw error;
     }
 
     return data;
   }
 
-  function showStatus(message, isError = false) {
-    const status = $('round3Status');
-    if (!status) return;
-
-    status.textContent = message;
-    status.classList.toggle('round3-error', isError);
+  function isNotFound(error) {
+    return error.status === 404 ||
+      /project not found/i.test(error.message || '');
   }
 
-  function showOutput(message) {
-    const output = $('round3Output');
-    if (!output) return;
+  // -----------------------------
+  // HTML helpers
+  // -----------------------------
 
-    output.replaceChildren();
-    addText(output, 'p', message);
-  }
-
-  function addText(parent, tag, value, className = '') {
+  function make(tag, className, text) {
     const node = document.createElement(tag);
-    node.textContent = value || '';
 
-    if (className) node.className = className;
+    if (className) {
+      node.className = className;
+    }
 
-    parent.appendChild(node);
+    if (text !== undefined) {
+      node.textContent = text;
+    }
+
     return node;
   }
 
-  function addButton(parent, label, callback) {
-    const button = document.createElement('button');
+  function addButton(parent, label, action, secondary = true) {
+    const button = make(
+      'button',
+      secondary
+        ? 'secondary-button small-button'
+        : 'primary-button',
+      label
+    );
 
     button.type = 'button';
-    button.className = 'secondary-button small-button';
-    button.textContent = label;
 
-    button.addEventListener('click', callback);
+    button.addEventListener('click', async () => {
+      if (busy) return;
+
+      busy = true;
+      button.disabled = true;
+
+      try {
+        await action();
+      } catch (error) {
+        toast(error.message || 'Something went wrong.');
+      } finally {
+        busy = false;
+        button.disabled = false;
+      }
+    });
+
     parent.appendChild(button);
-
     return button;
   }
 
-  function enableActions() {
-    const ids = [
-      'createShareBtn',
-      'responsesBtn',
-      'validateBtn',
-      'saveVersionBtn',
-      'versionsBtn',
-      'revokeShareBtn'
-    ];
+  // -----------------------------
+  // Workspace panel
+  // -----------------------------
 
-    ids.forEach(id => {
-      const button = $(id);
-      if (button) button.disabled = !currentProjectId;
-    });
-  }
+  function panel() {
+    let node = $('briefreadyRound3Panel');
 
-  function addPanel() {
-    if ($('round3Panel')) return;
-
-    const panel = document.createElement('section');
-
-    panel.id = 'round3Panel';
-    panel.className = 'panel round3-panel';
-
-    panel.innerHTML = `
-      <div class="round3-heading">
-        <div>
-          <div class="eyebrow">CLIENT COLLABORATION</div>
-          <h2>Client clarification & project validation</h2>
-          <p>Share questions, review client answers, validate requirements and track brief versions.</p>
-        </div>
-
-        <span class="round3-status" id="round3Status">
-          ${currentProjectId ? 'Project connected' : 'Waiting for project analysis'}
-        </span>
-      </div>
-
-      <div class="round3-actions">
-        <button class="secondary-button" id="createShareBtn" disabled>
-          ↗ Create client link
-        </button>
-
-        <button class="secondary-button" id="revokeShareBtn" disabled>
-          Revoke link
-        </button>
-
-        <button class="secondary-button" id="responsesBtn" disabled>
-          View client responses
-        </button>
-
-        <button class="secondary-button" id="validateBtn" disabled>
-          ✓ Validate requirements
-        </button>
-
-        <button class="secondary-button" id="saveVersionBtn" disabled>
-          ＋ Save new version
-        </button>
-
-        <button class="secondary-button" id="versionsBtn" disabled>
-          View version history
-        </button>
-      </div>
-
-      <div class="round3-share hidden" id="shareResult">
-        <strong>Client sharing link</strong>
-        <p id="shareUrlText"></p>
-        <button class="secondary-button small-button" id="copyShareBtn">
-          Copy link
-        </button>
-        <small>
-          Anyone with this link can submit answers until it expires
-          or is revoked. Share it only with the intended client.
-        </small>
-      </div>
-
-      <div class="round3-output" id="round3Output">
-        ${
-          currentProjectId
-            ? 'Your project is connected. You can manage client responses and versions.'
-            : 'Analyze a project request to connect it to the workspace.'
-        }
-      </div>
-    `;
+    if (node) return node;
 
     const results = $('resultsSection');
 
-    if (!results) {
-      console.error('BRIEFREADY: resultsSection was not found.');
-      return;
-    }
+    if (!results) return null;
 
-    results.insertAdjacentElement('afterend', panel);
+    node = make('section', 'panel round3-panel');
+    node.id = 'briefreadyRound3Panel';
 
-    $('createShareBtn').addEventListener('click', createShareLink);
-    $('revokeShareBtn').addEventListener('click', revokeShareLink);
-    $('responsesBtn').addEventListener('click', loadResponses);
-    $('validateBtn').addEventListener('click', validateProject);
-    $('saveVersionBtn').addEventListener('click', saveVersion);
-    $('versionsBtn').addEventListener('click', loadVersions);
+    results.appendChild(node);
 
-    $('copyShareBtn').addEventListener('click', copyShareLink);
-
-    enableActions();
+    return node;
   }
 
-  async function saveProjectToDatabase(brief, originalRequest) {
-    currentBrief = brief;
-    currentRequest = originalRequest;
+  // -----------------------------
+  // Save project
+  // -----------------------------
 
-    localStorage.setItem(BRIEF_KEY, JSON.stringify(brief));
-    localStorage.setItem(REQUEST_KEY, originalRequest);
+  async function saveCurrentProject(saveVersion = true) {
+    const brief = currentBrief();
 
-    showStatus('Saving project to database...');
+    if (!brief) {
+      throw new Error('Analyze a request before saving a project.');
+    }
 
-    try {
-      const result = await api('/api/projects', {
+    async function createOrUpdate(id) {
+      return api('/api/projects', {
         method: 'POST',
         body: JSON.stringify({
+          project_id: id,
           brief: brief,
-          original_request: originalRequest
+          original_request: currentRequest(brief),
+          save_version: saveVersion,
+          change_note: saveVersion
+            ? 'Updated from the brief editor'
+            : 'Initial project save'
         })
       });
+    }
 
-      currentProjectId = String(result.project_id);
+    let data;
 
-      localStorage.setItem(STORAGE_KEY, currentProjectId);
-
-      enableActions();
-
-      showStatus(`Project saved · Version ${result.version || 1}`);
-
-      showOutput(
-        'Project saved successfully. You can now create a client link, review responses, validate requirements and manage versions.'
+    try {
+      data = await createOrUpdate(
+        projectId ? Number(projectId) : null
       );
-
     } catch (error) {
-      console.error('Project save failed:', error);
+      if (projectId && isNotFound(error)) {
+        projectId = null;
+        localStorage.removeItem(PROJECT_KEY);
 
-      currentProjectId = null;
-      localStorage.removeItem(STORAGE_KEY);
-
-      enableActions();
-
-      showStatus(error.message, true);
-      showOutput('Analysis completed, but saving the project failed. Please check the server.');
-    }
-  }
-
-  async function createShareLink() {
-    if (!currentProjectId) {
-      showStatus('Please analyze a project first.', true);
-      return;
-    }
-
-    try {
-      showStatus('Creating client link...');
-
-      const result = await api(
-        `/api/projects/${currentProjectId}/share`,
-        {
-          method: 'POST',
-          body: JSON.stringify({
-            expires_in_days: 7
-          })
-        }
-      );
-
-      shareUrl = result.share_url;
-
-      $('shareUrlText').textContent = shareUrl;
-      $('shareResult').classList.remove('hidden');
-
-      showStatus('Client link created successfully.');
-
-    } catch (error) {
-      showStatus(error.message, true);
-    }
-  }
-
-  async function copyShareLink() {
-    if (!shareUrl) return;
-
-    try {
-      await navigator.clipboard.writeText(shareUrl);
-      showStatus('Client link copied.');
-    } catch {
-      showStatus('Copy failed. Please copy the link manually.', true);
-    }
-  }
-
-  async function revokeShareLink() {
-    if (!currentProjectId) return;
-
-    if (!confirm('Are you sure you want to revoke this client link?')) {
-      return;
-    }
-
-    try {
-      await api(
-        `/api/projects/${currentProjectId}/share`,
-        { method: 'DELETE' }
-      );
-
-      shareUrl = '';
-      $('shareResult').classList.add('hidden');
-
-      showStatus('Client link revoked successfully.');
-
-    } catch (error) {
-      showStatus(error.message, true);
-    }
-  }
-
-  async function loadResponses() {
-    if (!currentProjectId) return;
-
-    try {
-      showStatus('Loading client responses...');
-
-      const result = await api(
-        `/api/projects/${currentProjectId}/responses`
-      );
-
-      const output = $('round3Output');
-      output.replaceChildren();
-
-      addText(output, 'h3', 'Client responses');
-
-      if (!result.responses || result.responses.length === 0) {
-        addText(output, 'p', 'No client responses have been submitted yet.');
-        showStatus('No responses available.');
-        return;
-      }
-
-      result.responses.forEach(item => {
-        const card = document.createElement('article');
-        card.className = 'round3-response-card';
-
-        addText(card, 'strong', item.question);
-        addText(card, 'p', item.response || 'Waiting for client response.');
-        addText(card, 'small', `Status: ${item.status}`);
-
-        if (
-          item.response &&
-          item.status === 'Response received - review required'
-        ) {
-          const actions = document.createElement('div');
-          actions.className = 'round3-actions';
-
-          addButton(actions, 'Accept answer', () => {
-            reviewResponse(item.id, 'accept');
-          });
-
-          addButton(actions, 'Reject answer', () => {
-            reviewResponse(item.id, 'reject');
-          });
-
-          card.appendChild(actions);
-        }
-
-        output.appendChild(card);
-      });
-
-      showStatus('Client responses loaded.');
-
-    } catch (error) {
-      showStatus(error.message, true);
-    }
-  }
-
-  async function reviewResponse(questionId, decision) {
-    if (!currentProjectId) return;
-
-    const note = prompt('Optional review note:');
-
-    if (note === null) return;
-
-    try {
-      await api(
-        `/api/projects/${currentProjectId}/responses/${questionId}/review`,
-        {
-          method: 'POST',
-          body: JSON.stringify({
-            decision: decision,
-            note: note
-          })
-        }
-      );
-
-      showStatus(
-        decision === 'accept'
-          ? 'Answer accepted.'
-          : 'Answer rejected.'
-      );
-
-      await loadResponses();
-
-    } catch (error) {
-      showStatus(error.message, true);
-    }
-  }
-
-  async function validateProject() {
-    if (!currentProjectId) return;
-
-    try {
-      showStatus('Validating requirements...');
-
-      const result = await api(
-        `/api/projects/${currentProjectId}/validate`
-      );
-
-      const output = $('round3Output');
-      output.replaceChildren();
-
-      addText(output, 'h3', 'Requirement validation');
-
-      addText(
-        output,
-        'p',
-        `Readiness: ${result.readiness}`,
-        'round3-readiness'
-      );
-
-      addText(
-        output,
-        'p',
-        `Open clarifications: ${result.open_clarifications}`
-      );
-
-      addText(output, 'p', result.note);
-
-      if (!result.flags || result.flags.length === 0) {
-        addText(output, 'p', 'No automated validation flags were found.');
+        data = await createOrUpdate(null);
       } else {
-        result.flags.forEach(flag => {
-          const card = document.createElement('article');
-          card.className = 'round3-response-card';
-
-          addText(card, 'strong', flag.type.replaceAll('_', ' '));
-
-          addText(
-            card,
-            'p',
-            flag.requirement ||
-              (flag.requirements || []).join(' / ')
-          );
-
-          addText(card, 'small', flag.message);
-
-          output.appendChild(card);
-        });
+        throw error;
       }
-
-      showStatus('Validation completed. Human review is still required.');
-
-    } catch (error) {
-      showStatus(error.message, true);
     }
+
+    if (!data.project_id) {
+      throw new Error('The server did not return a project ID.');
+    }
+
+    projectId = String(data.project_id);
+    localStorage.setItem(PROJECT_KEY, projectId);
+
+    return data;
   }
 
-  // Restore the latest saved brief from the database.
-  // This works even when the browser's localStorage has no brief.
-  async function restoreBriefFromDatabase() {
-    if (!currentProjectId) {
-      throw new Error('No project is connected.');
+  // -----------------------------
+  // Ensure project exists
+  // -----------------------------
+
+  async function ensureProject() {
+    if (!currentBrief()) {
+      throw new Error('Analyze a request first.');
     }
 
-    showStatus('Restoring saved project brief...');
+    if (!projectId) {
+      await saveCurrentProject(false);
+    }
+
+    return Number(projectId);
+  }
+
+  // -----------------------------
+  // Create client link
+  // -----------------------------
+
+  async function createClientLink(host) {
+    let id = await ensureProject();
+    let result;
+
+    try {
+      result = await api(
+        `/api/projects/${id}/share`,
+        {
+          method: 'POST',
+          body: '{}'
+        }
+      );
+    } catch (error) {
+      if (!isNotFound(error)) {
+        throw error;
+      }
+
+      // Old project no longer exists.
+      projectId = null;
+      localStorage.removeItem(PROJECT_KEY);
+
+      // Create a new project.
+      await saveCurrentProject(false);
+      id = Number(projectId);
+
+      // Generate a new client link.
+      result = await api(
+        `/api/projects/${id}/share`,
+        {
+          method: 'POST',
+          body: '{}'
+        }
+      );
+    }
+
+    if (!result.url) {
+      throw new Error(
+        'The server did not return a client link. Check the share route in app.py.'
+      );
+    }
+
+    const oldShare = host.querySelector('.round3-share');
+
+    if (oldShare) {
+      oldShare.remove();
+    }
+
+    const share = make('div', 'round3-share');
+
+    share.append(
+      make('strong', '', 'Client clarification link'),
+      make('p', '', result.url)
+    );
+
+    const copy = make(
+      'button',
+      'secondary-button small-button',
+      'Copy link'
+    );
+
+    copy.type = 'button';
+
+    copy.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(result.url);
+        toast('Client link copied.');
+      } catch (_) {
+        window.prompt('Copy your client link:', result.url);
+      }
+    });
+
+    share.append(
+      copy,
+      make(
+        'small',
+        '',
+        'This link expires in 30 days. Anyone holding it can submit answers for this project.'
+      )
+    );
+
+    host.appendChild(share);
+
+    toast('Client link created successfully.');
+  }
+
+  // -----------------------------
+  // Render workspace
+  // -----------------------------
+
+  async function renderPanel() {
+    const host = panel();
+
+    if (!host) return;
+
+    host.replaceChildren();
+
+    const heading = make('div', 'round3-heading');
+    const intro = make('div');
+
+    intro.append(
+      make('span', 'eyebrow', 'COLLABORATION'),
+      make('h2', '', 'Project workspace'),
+      make(
+        'p',
+        '',
+        'Save your project, share clarification links, review client answers and maintain an auditable brief history.'
+      )
+    );
+
+    heading.appendChild(intro);
+    host.appendChild(heading);
+
+    const actions = make('div', 'round3-actions');
+
+    addButton(actions, 'Save / Sync project', async () => {
+      await saveCurrentProject(true);
+      toast('Latest brief and version saved.');
+      await renderPanel();
+    });
+
+    addButton(actions, 'Create client link', async () => {
+      await createClientLink(host);
+    });
+
+    addButton(actions, 'Revoke client link', async () => {
+      const id = await ensureProject();
+
+      await api(
+        `/api/projects/${id}/share`,
+        {
+          method: 'DELETE'
+        }
+      );
+
+      const share = host.querySelector('.round3-share');
+
+      if (share) share.remove();
+
+      toast('Client link revoked.');
+    });
+
+    addButton(actions, 'Review client responses', async () => {
+      await showResponses(host);
+    });
+
+    addButton(actions, 'Validate brief', async () => {
+      await showValidation(host);
+    });
+
+    addButton(actions, 'Version history', async () => {
+      await showVersions(host);
+    });
+
+    host.appendChild(actions);
+
+    host.appendChild(
+      make(
+        'p',
+        'round3-help',
+        projectId
+          ? `Active project ID: ${projectId}. Save / Sync after editing the brief.`
+          : 'Your project will be created when you save it or create a client link.'
+      )
+    );
+  }
+
+  // -----------------------------
+  // Client responses
+  // -----------------------------
+
+  async function showResponses(host) {
+    const id = await ensureProject();
 
     const result = await api(
-      `/api/projects/${currentProjectId}/versions`
+      `/api/projects/${id}/responses`
     );
 
-    if (!result.versions || result.versions.length === 0) {
-      throw new Error('No saved brief version was found.');
-    }
+    const box = make('div', 'round3-output');
 
-    const latestVersion = result.versions.reduce(
-      (latest, version) =>
-        Number(version.version) > Number(latest.version)
-          ? version
-          : latest
+    box.appendChild(
+      make('h3', '', 'Client responses')
     );
 
-    if (!latestVersion.brief) {
-      throw new Error('The saved brief could not be restored.');
-    }
-
-    currentBrief = latestVersion.brief;
-
-    localStorage.setItem(
-      BRIEF_KEY,
-      JSON.stringify(currentBrief)
-    );
-
-    return currentBrief;
-  }
-
-  async function saveVersion() {
-    if (!currentProjectId) {
-      showStatus('No project connected. Analyze a project first.', true);
-      return;
-    }
-
-    try {
-      // Always retrieve the latest saved brief before creating a version.
-      await restoreBriefFromDatabase();
-
-      const note = prompt(
-        'Describe what changed in this version:',
-        'Updated brief after client clarification'
-      );
-
-      if (note === null) {
-        showStatus('Version saving cancelled.');
-        return;
-      }
-
-      showStatus('Saving new version...');
-
-      const result = await api(
-        `/api/projects/${currentProjectId}/versions`,
-        {
-          method: 'POST',
-          body: JSON.stringify({
-            brief: currentBrief,
-            change_note: note.trim() || 'Brief updated'
-          })
-        }
-      );
-
-      showStatus(`Version ${result.version} saved successfully.`);
-
-      showOutput(
-        `Version ${result.version} has been saved. Click View version history to see all saved versions.`
-      );
-
-    } catch (error) {
-      console.error('Version save failed:', error);
-
-      showStatus(
-        `Could not save version: ${error.message}`,
-        true
-      );
-    }
-  }
-
-  async function loadVersions() {
-    if (!currentProjectId) return;
-
-    try {
-      showStatus('Loading version history...');
-
-      const result = await api(
-        `/api/projects/${currentProjectId}/versions`
-      );
-
-      const output = $('round3Output');
-      output.replaceChildren();
-
-      addText(output, 'h3', 'Brief version history');
-
-      if (!result.versions || result.versions.length === 0) {
-        addText(output, 'p', 'No saved versions found.');
-        showStatus('No saved versions found.');
-        return;
-      }
-
-      result.versions.forEach(version => {
-        const card = document.createElement('article');
-        card.className = 'round3-response-card';
-
-        addText(card, 'strong', `Version ${version.version}`);
-
-        addText(
-          card,
+    if (!result.questions || !result.questions.length) {
+      box.appendChild(
+        make(
           'p',
-          version.change_note || 'Brief updated'
-        );
+          '',
+          'No client clarification questions have been created yet.'
+        )
+      );
+    }
 
-        addText(
-          card,
+    (result.questions || []).forEach(q => {
+      const card = make('article', 'round3-response-card');
+
+      card.append(
+        make('strong', '', q.question),
+        make('p', '', `Reason: ${q.reason || 'Not specified'}`),
+        make('p', '', `Status: ${q.status}`),
+        make(
+          'p',
+          '',
+          `Client answer: ${q.response || 'No answer submitted yet.'}`
+        )
+      );
+
+      if (q.review_note) {
+        card.appendChild(
+          make('small', '', `Review note: ${q.review_note}`)
+        );
+      }
+
+      if (q.response && q.status !== 'Accepted') {
+        const controls = make('div', 'round3-actions');
+
+        addButton(controls, 'Accept answer', async () => {
+          await api(
+            `/api/projects/${id}/questions/${q.id}/review`,
+            {
+              method: 'POST',
+              body: JSON.stringify({
+                decision: 'accept',
+                note: ''
+              })
+            }
+          );
+
+          toast('Client answer accepted and added to the brief.');
+          await showResponses(host);
+        });
+
+        addButton(controls, 'Reject answer', async () => {
+          const note = window.prompt(
+            'Reason for rejecting this answer (shown to the client):'
+          );
+
+          if (note === null) return;
+
+          await api(
+            `/api/projects/${id}/questions/${q.id}/review`,
+            {
+              method: 'POST',
+              body: JSON.stringify({
+                decision: 'reject',
+                note: note
+              })
+            }
+          );
+
+          toast('Answer rejected with feedback.');
+          await showResponses(host);
+        });
+
+        card.appendChild(controls);
+      }
+
+      box.appendChild(card);
+    });
+
+    replaceOutput(host, box);
+  }
+
+  // -----------------------------
+  // Brief validation
+  // -----------------------------
+
+  async function showValidation(host) {
+    const id = await ensureProject();
+
+    const result = await api(
+      `/api/projects/${id}/validate`,
+      {
+        method: 'POST',
+        body: '{}'
+      }
+    );
+
+    const box = make('div', 'round3-output');
+
+    box.append(
+      make('h3', '', 'Project readiness assessment'),
+      make('p', 'round3-readiness', result.readiness),
+      make(
+        'p',
+        '',
+        `Brief completeness: ${result.completeness}% · Confirmed: ${result.confirmed_count} · Missing: ${result.missing_count} · Unclear: ${result.unclear_count} · Open responses: ${result.open_client_responses}`
+      )
+    );
+
+    if (!result.flags || !result.flags.length) {
+      box.appendChild(
+        make(
+          'p',
+          '',
+          'No validation flags were detected by the current checks.'
+        )
+      );
+    }
+
+    (result.flags || []).forEach(flag => {
+      const row = make('article', 'round3-response-card');
+
+      row.append(
+        make(
+          'strong',
+          '',
+          `${flag.severity} · ${flag.type}`
+        ),
+        make('p', '', flag.message)
+      );
+
+      box.appendChild(row);
+    });
+
+    box.appendChild(
+      make('small', '', result.disclaimer || '')
+    );
+
+    replaceOutput(host, box);
+  }
+
+  // -----------------------------
+  // Version history
+  // -----------------------------
+
+  async function showVersions(host) {
+    const id = await ensureProject();
+
+    const result = await api(
+      `/api/projects/${id}/versions`
+    );
+
+    const box = make('div', 'round3-output');
+
+    box.appendChild(
+      make('h3', '', 'Version history')
+    );
+
+    if (!result.versions || !result.versions.length) {
+      box.appendChild(
+        make('p', '', 'No saved versions yet.')
+      );
+    }
+
+    (result.versions || []).slice().reverse().forEach(version => {
+      const card = make('article', 'round3-response-card');
+
+      card.append(
+        make(
+          'strong',
+          '',
+          `Version ${version.version_number}`
+        ),
+        make(
+          'p',
+          '',
+          version.change_note || 'Saved brief'
+        ),
+        make(
           'small',
-          version.created_at
-            ? new Date(version.created_at).toLocaleString()
-            : ''
+          '',
+          version.created_at || ''
+        )
+      );
+
+      const restore = make(
+        'button',
+        'secondary-button small-button',
+        'Restore this version'
+      );
+
+      restore.type = 'button';
+
+      restore.addEventListener('click', async () => {
+        if (!window.confirm(
+          `Restore version ${version.version_number}? A new backup version will be created.`
+        )) {
+          return;
+        }
+
+        const restored = await api(
+          `/api/projects/${id}/versions/${version.id}/restore`,
+          {
+            method: 'POST',
+            body: '{}'
+          }
         );
 
-        output.appendChild(card);
+        if (
+          typeof window.briefreadySetCurrentBrief === 'function'
+        ) {
+          window.briefreadySetCurrentBrief(restored.brief);
+        }
+
+        toast('Version restored to the report editor.');
+
+        await showVersions(host);
       });
 
-      showStatus('Version history loaded.');
+      card.appendChild(restore);
+      box.appendChild(card);
+    });
 
-    } catch (error) {
-      showStatus(error.message, true);
-    }
+    replaceOutput(host, box);
   }
 
-  // Detect successful AI analysis and save its result to the database.
-  const originalFetch = window.fetch.bind(window);
+  // -----------------------------
+  // Replace output section
+  // -----------------------------
+
+  function replaceOutput(host, box) {
+    const old = host.querySelector('.round3-output');
+
+    if (old) {
+      old.remove();
+    }
+
+    host.appendChild(box);
+  }
+
+  // -----------------------------
+  // Initialize
+  // -----------------------------
+
+  function initializePanel() {
+    renderPanel();
+  }
+
+  // Detect successful AI analysis.
+  // Reset old project ID and display workspace.
 
   window.fetch = async (...args) => {
-    const requestUrl =
-      typeof args[0] === 'string'
-        ? args[0]
-        : args[0]?.url;
-
-    const requestOptions = args[1] || {};
-
-    let submittedRequest = '';
-
-    if (requestUrl && requestUrl.includes('/api/analyze')) {
-      try {
-        submittedRequest = JSON.parse(
-          requestOptions.body || '{}'
-        ).request || '';
-      } catch {
-        submittedRequest = '';
-      }
-    }
-
     const response = await originalFetch(...args);
 
-    if (
-      requestUrl &&
-      requestUrl.includes('/api/analyze') &&
-      response.ok
-    ) {
-      response.clone().json().then(data => {
-        if (data.success && data.brief && submittedRequest) {
-          saveProjectToDatabase(data.brief, submittedRequest);
+    try {
+      const url = typeof args[0] === 'string'
+        ? args[0]
+        : args[0].url;
+
+      if (url && url.includes('/api/analyze') && response.ok) {
+        const copy = response.clone();
+        const data = await copy.json();
+
+        if (data.success && data.brief) {
+          projectId = null;
+          localStorage.removeItem(PROJECT_KEY);
+
+          setTimeout(() => {
+            renderPanel();
+          }, 100);
         }
-      }).catch(error => {
-        console.error('Could not process analysis result:', error);
-      });
-    }
+      }
+    } catch (_) {}
 
     return response;
   };
 
-  addPanel();
+  // Detect brief edits.
+
+  document.addEventListener(
+    'briefready:brief-updated',
+    () => {
+      const note = document.querySelector(
+        '#briefreadyRound3Panel .round3-help'
+      );
+
+      if (note) {
+        note.textContent =
+          'Brief edited. Select "Save / Sync project" to persist the latest changes.';
+      }
+    }
+  );
+
+  document.addEventListener(
+    'DOMContentLoaded',
+    initializePanel
+  );
+
+  if (document.readyState !== 'loading') {
+    initializePanel();
+  }
+
 })();

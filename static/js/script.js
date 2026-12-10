@@ -997,7 +997,9 @@
       renderBrief(latestBrief);
       persistActiveSaved();
       refreshWorkspace();
-
+      document.dispatchEvent(
+  new Event('briefready:brief-updated')
+);
       closeEditor();
 
       toast('Your complete project brief has been updated.');
@@ -1738,4 +1740,21 @@
   updateCount();
   refreshWorkspace();
 
+  window.briefreadyGetCurrentBrief = () =>
+  latestBrief ? JSON.parse(JSON.stringify(latestBrief)) : null;
+
+window.briefreadySetCurrentBrief = (brief) => {
+  if (!brief || typeof brief !== 'object') return;
+
+  latestBrief = JSON.parse(JSON.stringify(brief));
+  latestOriginalRequest =
+    brief.original_request || latestOriginalRequest;
+
+  renderBrief(latestBrief);
+  persistActiveSaved();
+
+  document.dispatchEvent(
+    new Event('briefready:brief-updated')
+  );
+};
 })();
