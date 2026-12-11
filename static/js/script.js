@@ -15,6 +15,7 @@
   let latestOriginalRequest = '';
   let activeSavedId = null;
   let toastTimer;
+  let isAnalyzing = false;
 
   const sampleRequest =
     'I need a modern website for my small clothing business. Customers should be able to browse products, view product images and prices, add items to a cart, and contact us. The website should work well on mobile phones. I want an admin area where I can add or remove products. Please include secure payment options, but I have not decided which payment provider to use yet.';
@@ -1270,7 +1271,14 @@
   // --------------------------------------------------
 
   
+
 async function analyzeRequest() {
+
+    // Prevent duplicate analysis requests
+    if (isAnalyzing) {
+        return;
+    }
+
     hideError();
 
     const originalRequest = projectRequest.value.trim();
@@ -1309,24 +1317,27 @@ async function analyzeRequest() {
         return;
     }
 
+    // Lock analysis before starting the request
+    isAnalyzing = true;
+
     latestOriginalRequest = originalRequest;
     activeSavedId = null;
 
-    setLoading(true);
-    resultsSection.classList.add('hidden');
-
-    const payload = {
-        request: originalRequest,
-        project_type: $('projectType').value,
-        complexity: $('complexity').value,
-        budget: $('budget').value.trim(),
-        deadline: $('deadline').value.trim(),
-        audience: $('audience').value.trim(),
-        technology: $('technology').value.trim(),
-        language: $('language').value
-    };
-
     try {
+        setLoading(true);
+        resultsSection.classList.add('hidden');
+
+        const payload = {
+            request: originalRequest,
+            project_type: $('projectType').value,
+            complexity: $('complexity').value,
+            budget: $('budget').value.trim(),
+            deadline: $('deadline').value.trim(),
+            audience: $('audience').value.trim(),
+            technology: $('technology').value.trim(),
+            language: $('language').value
+        };
+
         const response = await fetch('/api/analyze', {
             method: 'POST',
             headers: {
@@ -1359,10 +1370,14 @@ async function analyzeRequest() {
         showError(
             error.message || 'Something went wrong. Please try again.'
         );
+
     } finally {
+        // Unlock analysis after success or failure
+        isAnalyzing = false;
         setLoading(false);
     }
 }
+
 
 
   // --------------------------------------------------
