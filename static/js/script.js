@@ -730,7 +730,6 @@
     note.textContent =
       'Edit the AI-generated report, correct mistakes, add new information or remove incorrect items. The original client request is preserved separately.';
 
-    // Create a labelled textarea.
     function makeField(labelText, value, onInput, readOnly = false) {
       const label = document.createElement('label');
       label.className = 'brief-editor-field';
@@ -791,7 +790,6 @@
       })
     );
 
-    // Original request: preserved as read-only source text.
     basicSection.append(
       makeField(
         'Original client request (read-only)',
@@ -979,10 +977,8 @@
         return;
       }
 
-      // Keep the original client request unchanged.
       draft.original_request = latestOriginalRequest;
 
-      // Remove completely blank entries.
       sections.forEach(sectionConfig => {
         draft[sectionConfig.key] =
           draft[sectionConfig.key].filter(item => {
@@ -997,9 +993,11 @@
       renderBrief(latestBrief);
       persistActiveSaved();
       refreshWorkspace();
+
       document.dispatchEvent(
-  new Event('briefready:brief-updated')
-);
+        new Event('briefready:brief-updated')
+      );
+
       closeEditor();
 
       toast('Your complete project brief has been updated.');
@@ -1441,6 +1439,21 @@
       );
 
       switchPage('create');
+
+      // VERSION HISTORY FIX:
+      // Notify round3.js after rendering the selected brief.
+      // This lets it load the existing database version history.
+
+      document.dispatchEvent(
+        new CustomEvent('briefready:project-selected', {
+          detail: {
+            projectId: project.serverProjectId || null,
+            brief: project.brief,
+            originalRequest: project.brief.original_request || '',
+            title: project.title || ''
+          }
+        })
+      );
     });
 
     const remove = document.createElement('button');
@@ -1631,10 +1644,17 @@
 
     const saved = getSaved();
 
+    // Preserve the database project ID when updating a saved project.
+    const existingEntry = saved.find(
+      item => item.id === activeSavedId
+    );
+
     const entry = {
       id: activeSavedId || (
         `${Date.now()}-${Math.random().toString(16).slice(2)}`
       ),
+
+      serverProjectId: existingEntry?.serverProjectId || null,
 
       title: latestBrief.project_title || 'Untitled project',
       summary: latestBrief.project_summary || '',
@@ -1741,20 +1761,43 @@
   refreshWorkspace();
 
   window.briefreadyGetCurrentBrief = () =>
-  latestBrief ? JSON.parse(JSON.stringify(latestBrief)) : null;
+    latestBrief ? JSON.parse(JSON.stringify(latestBrief)) : null;
 
-window.briefreadySetCurrentBrief = (brief) => {
-  if (!brief || typeof brief !== 'object') return;
+  window.briefreadySetCurrentBrief = (brief) => {
+    if (!brief || typeof brief !== 'object') return;
 
-  latestBrief = JSON.parse(JSON.stringify(brief));
-  latestOriginalRequest =
-    brief.original_request || latestOriginalRequest;
+    latestBrief = JSON.parse(JSON.stringify(brief));
+    latestOriginalRequest =
+      brief.original_request || latestOriginalRequest;
 
-  renderBrief(latestBrief);
-  persistActiveSaved();
+    renderBrief(latestBrief);
+    persistActiveSaved();
 
-  document.dispatchEvent(
-    new Event('briefready:brief-updated')
-  );
-};
+    document.dispatchEvent(
+      new Event('briefready:brief-updated')
+    );
+  };
+
+  // --------------------------------------------------
+  // VERSION HISTORY FIX:
+  // Store the database project ID against the selected
+  // browser-saved project.
+  // --------------------------------------------------
+
+  window.briefreadySetServerProjectId = (serverProjectId) => {
+    if (!activeSavedId || !serverProjectId) return;
+
+    const saved = getSaved();
+
+    const index = saved.findIndex(
+      item => item.id === activeSavedId
+    );
+
+    if (index === -1) return;
+
+    saved[index].serverProjectId = String(serverProjectId);
+
+    setSaved(saved);
+  };
+
 })();

@@ -7,6 +7,7 @@
 
   let projectId = localStorage.getItem(PROJECT_KEY);
   let busy = false;
+  let selectionRequest = 0;
 
   const originalFetch = window.fetch.bind(window);
 
@@ -21,9 +22,7 @@
       node.textContent = message;
       node.classList.add('show');
 
-      setTimeout(() => {
-        node.classList.remove('show');
-      }, 2600);
+      setTimeout(() => node.classList.remove('show'), 2600);
     } else {
       window.alert(message);
     }
@@ -54,6 +53,27 @@
       results &&
       !results.classList.contains('hidden')
     );
+  }
+
+  function normalizeRequest(value) {
+    return String(value || '')
+      .trim()
+      .replace(/\s+/g, ' ')
+      .toLowerCase();
+  }
+
+  function setActiveProjectId(id) {
+    projectId = id ? String(id) : null;
+
+    if (projectId) {
+      localStorage.setItem(PROJECT_KEY, projectId);
+
+      if (typeof window.briefreadySetServerProjectId === 'function') {
+        window.briefreadySetServerProjectId(projectId);
+      }
+    } else {
+      localStorage.removeItem(PROJECT_KEY);
+    }
   }
 
   // -----------------------------
@@ -97,13 +117,8 @@
   function make(tag, className, text) {
     const node = document.createElement(tag);
 
-    if (className) {
-      node.className = className;
-    }
-
-    if (text !== undefined) {
-      node.textContent = text;
-    }
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
 
     return node;
   }
@@ -152,23 +167,30 @@
 
   function panel() {
     let node = $('briefreadyRound3Panel');
-
-    if (node) return node;
-
     const page = $('page-create');
 
     const workspace = page
       ? page.querySelector('.workspace-grid')
       : null;
 
-    if (!workspace) return null;
+    const results = $('resultsSection');
 
-    node = make('section', 'panel round3-panel');
-    node.id = 'briefreadyRound3Panel';
+    if (!workspace) return node || null;
 
-    // Display collaboration below the project input
-    // and tips, before the AI-generated results.
-    workspace.insertAdjacentElement('afterend', node);
+    if (!node) {
+      node = make('section', 'panel round3-panel');
+      node.id = 'briefreadyRound3Panel';
+    }
+
+    const briefReady = hasGeneratedBrief();
+
+    const anchor = briefReady && results
+      ? results
+      : workspace;
+
+    if (anchor.nextElementSibling !== node) {
+      anchor.insertAdjacentElement('afterend', node);
+    }
 
     return node;
   }
@@ -202,16 +224,12 @@
     let data;
 
     try {
-      // Keep the project ID as a string.
-      // Do not convert 32-character hexadecimal IDs to numbers.
       data = await createOrUpdate(
         projectId ? String(projectId) : null
       );
     } catch (error) {
       if (projectId && isNotFound(error)) {
-        projectId = null;
-        localStorage.removeItem(PROJECT_KEY);
-
+        setActiveProjectId(null);
         data = await createOrUpdate(null);
       } else {
         throw error;
@@ -222,8 +240,7 @@
       throw new Error('The server did not return a project ID.');
     }
 
-    projectId = String(data.project_id);
-    localStorage.setItem(PROJECT_KEY, projectId);
+    setActiveProjectId(data.project_id);
 
     return data;
   }
@@ -245,6 +262,48 @@
   }
 
   // -----------------------------
+  // Find an existing database project
+  // -----------------------------
+
+  async function resolveSavedProjectId(brief, title) {
+    const request = normalizeRequest(
+      brief && brief.original_request
+    );
+
+    if (!request) return null;
+
+    const result = await api('/api/projects');
+    const projects = Array.isArray(result.projects)
+      ? result.projects
+      : [];
+
+    const matches = projects.filter(project =>
+      normalizeRequest(project.original_request) === request
+    );
+
+    if (matches.length === 1) {
+      return matches[0].id || matches[0].project_id || null;
+    }
+
+    if (matches.length > 1 && title) {
+      const normalizedTitle = normalizeRequest(title);
+
+      const titleMatches = matches.filter(project =>
+        normalizeRequest(project.title) === normalizedTitle
+      );
+
+      if (titleMatches.length === 1) {
+        return titleMatches[0].id ||
+          titleMatches[0].project_id ||
+          null;
+      }
+    }
+
+    // Do not guess if more than one database project matches.
+    return null;
+  }
+
+  // -----------------------------
   // Create client link
   // -----------------------------
 
@@ -253,30 +312,18 @@
     let result;
 
     try {
-      result = await api(
-        `/api/projects/${id}/share`,
-        {
-          method: 'POST',
-          body: '{}'
-        }
-      );
+      result = await api(`/api/projects/${id}/share`, {
+        method: 'POST',
+        body: '{}'
+      });
     } catch (error) {
-      if (!isNotFound(error)) {
-        throw error;
-      }
+      if (!isNotFound(error)) throw error;
 
-      // Old project no longer exists.
-      projectId = null;
-      localStorage.removeItem(PROJECT_KEY);
-
-      // Create a new project.
+      setActiveProjectId(null);
       await saveCurrentProject(false);
 
-      const newId = String(projectId);
-
-      // Generate a new client link.
       result = await api(
-        `/api/projects/${newId}/share`,
+        `/api/projects/${projectId}/share`,
         {
           method: 'POST',
           body: '{}'
@@ -291,10 +338,7 @@
     }
 
     const oldShare = host.querySelector('.round3-share');
-
-    if (oldShare) {
-      oldShare.remove();
-    }
+    if (oldShare) oldShare.remove();
 
     const share = make('div', 'round3-share');
 
@@ -330,7 +374,6 @@
     );
 
     host.appendChild(share);
-
     toast('Client link created successfully.');
   }
 
@@ -340,7 +383,6 @@
 
   async function renderPanel() {
     const host = panel();
-
     if (!host) return;
 
     host.replaceChildren();
@@ -366,28 +408,22 @@
 
     const actions = make('div', 'round3-actions');
 
-    // Save is available once an AI-generated brief exists.
     addButton(
       actions,
       'Save / Sync project',
       async () => {
         await saveCurrentProject(true);
-
         toast('Latest brief and version saved.');
-
         await renderPanel();
       },
       false,
       !briefReady
     );
 
-    // Other actions require a saved project.
     addButton(
       actions,
       'Create client link',
-      async () => {
-        await createClientLink(host);
-      },
+      async () => createClientLink(host),
       true,
       !projectSaved
     );
@@ -398,15 +434,11 @@
       async () => {
         const id = await ensureProject();
 
-        await api(
-          `/api/projects/${id}/share`,
-          {
-            method: 'DELETE'
-          }
-        );
+        await api(`/api/projects/${id}/share`, {
+          method: 'DELETE'
+        });
 
         const share = host.querySelector('.round3-share');
-
         if (share) share.remove();
 
         toast('Client link revoked.');
@@ -418,9 +450,7 @@
     addButton(
       actions,
       'Review client responses',
-      async () => {
-        await showResponses(host);
-      },
+      async () => showResponses(host),
       true,
       !projectSaved
     );
@@ -428,9 +458,7 @@
     addButton(
       actions,
       'Validate brief',
-      async () => {
-        await showValidation(host);
-      },
+      async () => showValidation(host),
       true,
       !projectSaved
     );
@@ -438,9 +466,7 @@
     addButton(
       actions,
       'Version history',
-      async () => {
-        await showVersions(host);
-      },
+      async () => showVersions(host),
       true,
       !projectSaved
     );
@@ -451,7 +477,7 @@
 
     if (!briefReady) {
       helpText =
-        'This collaboration panel is ready. First generate your AI project brief. Then save it to activate client collaboration.';
+        'This collaboration panel is ready. First generate your AI project brief.';
     } else if (!projectId) {
       helpText =
         'Your AI brief is ready. Select Save / Sync project to create and save your project before using collaboration features.';
@@ -460,9 +486,7 @@
         `Active project ID: ${projectId}. Your project is saved. Use Save / Sync after editing the brief.`;
     }
 
-    host.appendChild(
-      make('p', 'round3-help', helpText)
-    );
+    host.appendChild(make('p', 'round3-help', helpText));
   }
 
   // -----------------------------
@@ -472,23 +496,14 @@
   async function showResponses(host) {
     const id = await ensureProject();
 
-    const result = await api(
-      `/api/projects/${id}/responses`
-    );
-
+    const result = await api(`/api/projects/${id}/responses`);
     const box = make('div', 'round3-output');
 
-    box.appendChild(
-      make('h3', '', 'Client responses')
-    );
+    box.appendChild(make('h3', '', 'Client responses'));
 
     if (!result.questions || !result.questions.length) {
       box.appendChild(
-        make(
-          'p',
-          '',
-          'No client clarification questions have been created yet.'
-        )
+        make('p', '', 'No client clarification questions have been created yet.')
       );
     }
 
@@ -499,33 +514,21 @@
         make('strong', '', q.question),
         make('p', '', `Reason: ${q.reason || 'Not specified'}`),
         make('p', '', `Status: ${q.status}`),
-        make(
-          'p',
-          '',
-          `Client answer: ${q.response || 'No answer submitted yet.'}`
-        )
+        make('p', '', `Client answer: ${q.response || 'No answer submitted yet.'}`)
       );
 
       if (q.review_note) {
-        card.appendChild(
-          make('small', '', `Review note: ${q.review_note}`)
-        );
+        card.appendChild(make('small', '', `Review note: ${q.review_note}`));
       }
 
       if (q.response && q.status !== 'Accepted') {
         const controls = make('div', 'round3-actions');
 
         addButton(controls, 'Accept answer', async () => {
-          await api(
-            `/api/projects/${id}/questions/${q.id}/review`,
-            {
-              method: 'POST',
-              body: JSON.stringify({
-                decision: 'accept',
-                note: ''
-              })
-            }
-          );
+          await api(`/api/projects/${id}/questions/${q.id}/review`, {
+            method: 'POST',
+            body: JSON.stringify({ decision: 'accept', note: '' })
+          });
 
           toast('Client answer accepted and added to the brief.');
           await showResponses(host);
@@ -538,16 +541,10 @@
 
           if (note === null) return;
 
-          await api(
-            `/api/projects/${id}/questions/${q.id}/review`,
-            {
-              method: 'POST',
-              body: JSON.stringify({
-                decision: 'reject',
-                note: note
-              })
-            }
-          );
+          await api(`/api/projects/${id}/questions/${q.id}/review`, {
+            method: 'POST',
+            body: JSON.stringify({ decision: 'reject', note })
+          });
 
           toast('Answer rejected with feedback.');
           await showResponses(host);
@@ -569,13 +566,10 @@
   async function showValidation(host) {
     const id = await ensureProject();
 
-    const result = await api(
-      `/api/projects/${id}/validate`,
-      {
-        method: 'POST',
-        body: '{}'
-      }
-    );
+    const result = await api(`/api/projects/${id}/validate`, {
+      method: 'POST',
+      body: '{}'
+    });
 
     const box = make('div', 'round3-output');
 
@@ -591,11 +585,7 @@
 
     if (!result.flags || !result.flags.length) {
       box.appendChild(
-        make(
-          'p',
-          '',
-          'No validation flags were detected by the current checks.'
-        )
+        make('p', '', 'No validation flags were detected by the current checks.')
       );
     }
 
@@ -603,21 +593,14 @@
       const row = make('article', 'round3-response-card');
 
       row.append(
-        make(
-          'strong',
-          '',
-          `${flag.severity} · ${flag.type}`
-        ),
+        make('strong', '', `${flag.severity} · ${flag.type}`),
         make('p', '', flag.message)
       );
 
       box.appendChild(row);
     });
 
-    box.appendChild(
-      make('small', '', result.disclaimer || '')
-    );
-
+    box.appendChild(make('small', '', result.disclaimer || ''));
     replaceOutput(host, box);
   }
 
@@ -626,44 +609,71 @@
   // -----------------------------
 
   async function showVersions(host) {
-    const id = await ensureProject();
+    // Important: viewing history must NOT create a project or version.
+    if (!projectId) {
+      const box = make('div', 'round3-output');
 
-    const result = await api(
-      `/api/projects/${id}/versions`
-    );
-
-    const box = make('div', 'round3-output');
-
-    box.appendChild(
-      make('h3', '', 'Version history')
-    );
-
-    if (!result.versions || !result.versions.length) {
-      box.appendChild(
-        make('p', '', 'No saved versions yet.')
-      );
-    }
-
-    (result.versions || []).slice().reverse().forEach(version => {
-      const card = make('article', 'round3-response-card');
-
-      card.append(
-        make(
-          'strong',
-          '',
-          `Version ${version.version_number}`
-        ),
+      box.append(
+        make('h3', '', 'Version history'),
         make(
           'p',
           '',
-          version.change_note || 'Saved brief'
-        ),
-        make(
-          'small',
-          '',
-          version.created_at || ''
+          'No database project is linked to this saved project yet. Save / Sync the project once to connect it to version history.'
         )
       );
+
+      replaceOutput(host, box);
+      return;
+    }
+
+    const id = String(projectId);
+    const result = await api(`/api/projects/${id}/versions`);
+
+    const box = make('div', 'round3-output');
+    box.appendChild(make('h3', '', 'Version history'));
+
+    const versions = Array.isArray(result.versions)
+      ? result.versions
+      : [];
+
+    if (!versions.length) {
+      box.appendChild(make('p', '', 'No saved versions yet.'));
+    }
+
+    versions.slice().reverse().forEach(version => {
+      const card = make('article', 'round3-response-card');
+
+      card.append(
+        make('strong', '', `Version ${version.version_number}`),
+        make('p', '', version.change_note || 'Saved brief'),
+        make('small', '', version.created_at || '')
+      );
+
+      // Show a snapshot when the API includes its brief data.
+      if (version.brief) {
+        const view = make(
+          'button',
+          'secondary-button small-button',
+          'View this version'
+        );
+
+        view.type = 'button';
+
+        view.addEventListener('click', () => {
+          const preview = make('pre', 'round3-version-preview');
+
+          preview.style.whiteSpace = 'pre-wrap';
+          preview.style.overflowWrap = 'anywhere';
+          preview.textContent = JSON.stringify(version.brief, null, 2);
+
+          const oldPreview = card.querySelector('.round3-version-preview');
+          if (oldPreview) oldPreview.remove();
+
+          card.appendChild(preview);
+        });
+
+        card.appendChild(view);
+      }
 
       const restore = make(
         'button',
@@ -680,23 +690,26 @@
           return;
         }
 
-        const restored = await api(
-          `/api/projects/${id}/versions/${version.id}/restore`,
-          {
-            method: 'POST',
-            body: '{}'
+        try {
+          const restored = await api(
+            `/api/projects/${id}/versions/${version.id}/restore`,
+            {
+              method: 'POST',
+              body: '{}'
+            }
+          );
+
+          if (
+            typeof window.briefreadySetCurrentBrief === 'function'
+          ) {
+            window.briefreadySetCurrentBrief(restored.brief);
           }
-        );
 
-        if (
-          typeof window.briefreadySetCurrentBrief === 'function'
-        ) {
-          window.briefreadySetCurrentBrief(restored.brief);
+          toast('Version restored to the report editor.');
+          await showVersions(host);
+        } catch (error) {
+          toast(error.message || 'Unable to restore this version.');
         }
-
-        toast('Version restored to the report editor.');
-
-        await showVersions(host);
       });
 
       card.appendChild(restore);
@@ -712,13 +725,60 @@
 
   function replaceOutput(host, box) {
     const old = host.querySelector('.round3-output');
-
-    if (old) {
-      old.remove();
-    }
+    if (old) old.remove();
 
     host.appendChild(box);
   }
+
+  // -----------------------------
+  // Saved project selection
+  // -----------------------------
+
+  async function handleProjectSelected(event) {
+    const requestNumber = ++selectionRequest;
+    const detail = event.detail || {};
+
+    // Use the stored database ID when available.
+    let selectedId = detail.projectId
+      ? String(detail.projectId)
+      : null;
+
+    // For older saved entries, try to find the existing database project.
+    if (!selectedId) {
+      try {
+        selectedId = await resolveSavedProjectId(
+          detail.brief,
+          detail.title
+        );
+      } catch (error) {
+        console.error('Could not look up saved project:', error);
+      }
+    }
+
+    // Ignore an older lookup if the user opened another project meanwhile.
+    if (requestNumber !== selectionRequest) return;
+
+    setActiveProjectId(selectedId);
+
+    // Wait until the saved brief has been rendered by script.js.
+    await Promise.resolve();
+
+    if (requestNumber !== selectionRequest) return;
+
+    await renderPanel();
+
+    if (requestNumber !== selectionRequest) return;
+
+    const host = $('briefreadyRound3Panel');
+    if (host) {
+      await showVersions(host);
+    }
+  }
+
+  document.addEventListener(
+    'briefready:project-selected',
+    handleProjectSelected
+  );
 
   // -----------------------------
   // Initialize
@@ -729,8 +789,6 @@
   }
 
   // Detect successful AI analysis.
-  // Reset old project ID and update collaboration buttons.
-
   window.fetch = async (...args) => {
     const response = await originalFetch(...args);
 
@@ -744,12 +802,9 @@
         const data = await copy.json();
 
         if (data.success && data.brief) {
-          projectId = null;
-          localStorage.removeItem(PROJECT_KEY);
+          setActiveProjectId(null);
 
-          setTimeout(() => {
-            renderPanel();
-          }, 100);
+          setTimeout(() => renderPanel(), 100);
         }
       }
     } catch (_) {}
@@ -757,45 +812,25 @@
     return response;
   };
 
-  // -----------------------------
-  // Detect brief edits
-  // -----------------------------
-
+  // Detect brief edits.
   document.addEventListener(
     'briefready:brief-updated',
-    () => {
-      renderPanel();
-    }
+    () => renderPanel()
   );
 
-  // -----------------------------
-  // Detect new analysis button
-  // -----------------------------
-
+  // Detect new analysis button.
   const newAnalysisButton = $('newAnalysisBtn');
 
   if (newAnalysisButton) {
     newAnalysisButton.addEventListener('click', () => {
-      projectId = null;
-      localStorage.removeItem(PROJECT_KEY);
-
-      setTimeout(() => {
-        renderPanel();
-      }, 50);
+      setActiveProjectId(null);
+      setTimeout(() => renderPanel(), 50);
     });
   }
 
-  // -----------------------------
-  // Initialize panel
-  // -----------------------------
-
-  document.addEventListener(
-    'DOMContentLoaded',
-    initializePanel
-  );
+  document.addEventListener('DOMContentLoaded', initializePanel);
 
   if (document.readyState !== 'loading') {
     initializePanel();
   }
-
 })();
