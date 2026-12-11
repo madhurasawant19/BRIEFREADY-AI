@@ -16,6 +16,7 @@
   let activeSavedId = null;
   let toastTimer;
   let isAnalyzing = false;
+  let hasSuccessfulAnalysis = false;
 
   const sampleRequest =
     'I need a modern website for my small clothing business. Customers should be able to browse products, view product images and prices, add items to a cart, and contact us. The website should work well on mobile phones. I want an admin area where I can add or remove products. Please include secure payment options, but I have not decided which payment provider to use yet.';
@@ -410,12 +411,19 @@
   }
 
   function setLoading(isLoading) {
-    analyzeBtn.disabled = isLoading;
+    analyzeBtn.disabled = isLoading || hasSuccessfulAnalysis;
 
-    analyzeBtn.innerHTML = isLoading
-      ? '<span class="button-spinner"></span> Analyzing your request…'
-      : '<span>✦</span> Analyze project request <span class="button-arrow">→</span>';
-  }
+    if (isLoading) {
+        analyzeBtn.innerHTML =
+            '<span class="button-spinner"></span> Analyzing your request…';
+    } else if (hasSuccessfulAnalysis) {
+        analyzeBtn.innerHTML =
+            '<span>✓</span> Analysis completed';
+    } else {
+        analyzeBtn.innerHTML =
+            '<span>✦</span> Analyze project request <span class="button-arrow">→</span>';
+    }
+}
 
   function updateCount() {
     if (!$('charCount')) return;
@@ -1363,7 +1371,7 @@ async function analyzeRequest() {
         data.brief.original_request = originalRequest;
 
         renderBrief(data.brief);
-
+        hasSuccessfulAnalysis = true;
         toast('Your project brief is ready.');
 
     } catch (error) {
@@ -1776,6 +1784,10 @@ async function analyzeRequest() {
   // --------------------------------------------------
 
   $('newAnalysisBtn').addEventListener('click', () => {
+    hasSuccessfulAnalysis = false;
+    isAnalyzing = false;
+    setLoading(false);
+
     latestBrief = null;
     latestOriginalRequest = '';
     activeSavedId = null;
@@ -1790,7 +1802,7 @@ async function analyzeRequest() {
     switchPage('create');
 
     projectRequest.focus();
-  });
+});
 
   // --------------------------------------------------
   // INITIALIZATION
