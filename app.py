@@ -650,7 +650,17 @@ def analyze():
                 "(at least 25 characters)."
             )
         }), 400
-
+    
+        # Reject requests containing only special characters.
+    if not any(char.isalnum() for char in original):
+        return jsonify({
+            "success": False,
+            "error": (
+                "Please enter a meaningful project description "
+                "using letters or numbers."
+            )
+        }), 400
+    
     if len(original) > 12000:
         return jsonify({
             "success": False,

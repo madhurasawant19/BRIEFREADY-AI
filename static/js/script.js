@@ -1278,7 +1278,13 @@
       showError(
         'Please enter a project request with at least 25 characters.'
       );
-
+    // Reject input containing only special characters.
+if (!/[\p{L}\p&*%$#@!^(){N}]/u.test(originalRequest)) {
+    showError(
+        "Please enter a meaningful project description using letters or numbers."
+    );
+    return;
+}
       projectRequest.focus();
       return;
     }
