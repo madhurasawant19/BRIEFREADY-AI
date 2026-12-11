@@ -635,6 +635,8 @@ OPTIONAL PROJECT CONTEXT:
 # =========================================================
 
 @app.post("/api/analyze")
+
+@app.post("/api/analyze")
 def analyze():
     payload = request.get_json(silent=True) or {}
 
@@ -642,16 +644,23 @@ def analyze():
         payload.get("request", "")
     ).strip()
 
+    # 1. Empty input or spaces only
+    if not original:
+        return jsonify({
+            "success": False,
+            "error": "Please enter a project request."
+        }), 400
+
+    # 2. Minimum length
     if len(original) < 25:
         return jsonify({
             "success": False,
             "error": (
-                "Please provide a more detailed project request "
-                "(at least 25 characters)."
+                "Please enter a project request with at least 25 characters."
             )
         }), 400
-    
-        # Reject requests containing only special characters.
+
+    # 3. Special characters only
     if not any(char.isalnum() for char in original):
         return jsonify({
             "success": False,
@@ -660,7 +669,8 @@ def analyze():
                 "using letters or numbers."
             )
         }), 400
-    
+
+    # 4. Maximum length
     if len(original) > 12000:
         return jsonify({
             "success": False,
@@ -713,6 +723,7 @@ def analyze():
                 "configuration if the problem continues."
             )
         }), 503
+
 
 
 # =========================================================

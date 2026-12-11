@@ -1269,24 +1269,44 @@
   // ANALYZE PROJECT REQUEST
   // --------------------------------------------------
 
-  async function analyzeRequest() {
+  
+async function analyzeRequest() {
     hideError();
 
     const originalRequest = projectRequest.value.trim();
 
+    // 1. Empty input or spaces only
+    if (!originalRequest) {
+        showError("Please enter a project request.");
+        projectRequest.focus();
+        return;
+    }
+
+    // 2. Less than 25 characters
     if (originalRequest.length < 25) {
-      showError(
-        'Please enter a project request with at least 25 characters.'
-      );
-    // Reject input containing only special characters.
-if (!/[\p{L}\p{N}]/u.test(originalRequest)) {
-    showError(
-        "Please enter a meaningful project description using letters or numbers."
-    );
-    return;
-}
-      projectRequest.focus();
-      return;
+        showError(
+            "Please enter a project request with at least 25 characters."
+        );
+        projectRequest.focus();
+        return;
+    }
+
+    // 3. Only special characters
+    if (!/[\p{L}\p{N}]/u.test(originalRequest)) {
+        showError(
+            "Please enter a meaningful project description using letters or numbers."
+        );
+        projectRequest.focus();
+        return;
+    }
+
+    // 4. Maximum 12,000 characters
+    if (originalRequest.length > 12000) {
+        showError(
+            "Project request must be 12,000 characters or fewer."
+        );
+        projectRequest.focus();
+        return;
     }
 
     latestOriginalRequest = originalRequest;
@@ -1296,53 +1316,54 @@ if (!/[\p{L}\p{N}]/u.test(originalRequest)) {
     resultsSection.classList.add('hidden');
 
     const payload = {
-      request: originalRequest,
-      project_type: $('projectType').value,
-      complexity: $('complexity').value,
-      budget: $('budget').value.trim(),
-      deadline: $('deadline').value.trim(),
-      audience: $('audience').value.trim(),
-      technology: $('technology').value.trim(),
-      language: $('language').value
+        request: originalRequest,
+        project_type: $('projectType').value,
+        complexity: $('complexity').value,
+        budget: $('budget').value.trim(),
+        deadline: $('deadline').value.trim(),
+        audience: $('audience').value.trim(),
+        technology: $('technology').value.trim(),
+        language: $('language').value
     };
 
     try {
-      const response = await fetch('/api/analyze', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify(payload)
-      });
+        const response = await fetch('/api/analyze', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(payload)
+        });
 
-      const data = await response.json().catch(() => ({}));
+        const data = await response.json().catch(() => ({}));
 
-      if (!response.ok) {
-        throw new Error(
-          data.error || `Request failed (${response.status}).`
-        );
-      }
+        if (!response.ok) {
+            throw new Error(
+                data.error || `Request failed (${response.status}).`
+            );
+        }
 
-      if (!data.success || !data.brief) {
-        throw new Error(
-          'The AI returned an unexpected response.'
-        );
-      }
+        if (!data.success || !data.brief) {
+            throw new Error(
+                'The AI returned an unexpected response.'
+            );
+        }
 
-      data.brief.original_request = originalRequest;
+        data.brief.original_request = originalRequest;
 
-      renderBrief(data.brief);
+        renderBrief(data.brief);
 
-      toast('Your project brief is ready.');
+        toast('Your project brief is ready.');
 
     } catch (error) {
-      showError(
-        error.message || 'Something went wrong. Please try again.'
-      );
+        showError(
+            error.message || 'Something went wrong. Please try again.'
+        );
     } finally {
-      setLoading(false);
+        setLoading(false);
     }
-  }
+}
+
 
   // --------------------------------------------------
   // PAGE NAVIGATION
