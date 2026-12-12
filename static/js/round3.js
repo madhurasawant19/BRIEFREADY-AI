@@ -230,7 +230,7 @@
     const results = $('resultsSection');
 
     if (!workspace) {
-        console.error('Round 3: workspace-grid not found.');
+        console.error('workspace-grid not found.');
         return;
     }
 
@@ -253,7 +253,7 @@ panel = document.createElement('section');
     panel.className = 'round3-panel';
 
     panel.innerHTML = `
-      <h3>Round 3 Project Workspace</h3>
+      <h3>Project Workspace</h3>
       <p>
         Manage client clarifications, review responses,
         validate requirements and track brief versions.
@@ -274,7 +274,7 @@ panel = document.createElement('section');
       </div>
 
       <div id="r3ProjectStatus" class="round3-empty">
-        Save this brief to begin using the Round 3 workspace.
+        Save this brief to begin using workspace.
       </div>
 
       <h3 class="round3-section-title">Client Clarification</h3>
@@ -392,7 +392,7 @@ anchor.insertAdjacentElement('afterend', panel);
           original_request: original,
           brief: brief,
           save_version: true,
-          change_note: 'Saved from Round 3 workspace'
+          change_note: 'Saved from workspace'
         })
       });
 
