@@ -8,6 +8,7 @@
 
   let activeProjectId = null;
   let busy = false;
+  let suppressBriefSync = false;
 
   // --------------------------------------------------
   // HELPERS
@@ -735,8 +736,14 @@ async function reviewResponse(questionId, decision) {
         );
 
         if (data.brief) {
-            window.briefreadySetCurrentBrief?.(data.brief);
-        }
+    suppressBriefSync = true;
+
+    try {
+        window.briefreadySetCurrentBrief?.(data.brief);
+    } finally {
+        suppressBriefSync = false;
+    }
+}
 
         notify(
             decision === 'accept'
@@ -937,8 +944,8 @@ async function reviewResponse(questionId, decision) {
   // AUTOMATIC SYNCHRONIZATION
   // --------------------------------------------------
 
-  async function synchronizeBrief() {
-    if (!activeProjectId || busy) return;
+ async function synchronizeBrief() {
+    if (suppressBriefSync || !activeProjectId || busy) return;
 
     const brief = getCurrentBrief();
     if (!brief) return;
