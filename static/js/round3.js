@@ -105,6 +105,7 @@
       .round3-panel {
         margin-top: 20px;
         overflow-anchor: none;
+        scroll-behavior: auto;
         padding: 20px;
         border: 1px solid var(--line);
         border-radius: 14px;
@@ -692,9 +693,11 @@ $('r3SaveProject').addEventListener(
           const reject = document.createElement('button');
           reject.textContent = 'Reject Response';
 
-          accept.addEventListener('click', () => {
-            reviewResponse(question.id, 'accept');
-          });
+          accept.addEventListener('click', (event) => {
+    event.preventDefault();
+    event.currentTarget.blur();
+    reviewResponse(question.id, 'accept');
+});
 
           reject.addEventListener('click', () => {
             reviewResponse(question.id, 'reject');
