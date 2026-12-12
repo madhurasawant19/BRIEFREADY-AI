@@ -219,6 +219,27 @@
 
     document.head.appendChild(style);
   }
+  function positionPanel() {
+    const panel = $('round3Workspace');
+    const page = $('page-create');
+
+    const workspace = page
+        ? page.querySelector('.workspace-grid')
+        : null;
+
+    const results = $('resultsSection');
+
+    if (!panel || !workspace) return;
+
+    const reportVisible = results &&
+        !results.classList.contains('hidden');
+
+    const anchor = reportVisible ? results : workspace;
+
+    if (anchor.nextElementSibling !== panel) {
+        anchor.insertAdjacentElement('afterend', panel);
+    }
+}
 
   function createPanel() {
     const page = $('page-create');
@@ -237,14 +258,7 @@
     let panel = $('round3Workspace');
 
 if (panel) {
-    const reportVisible = results &&
-        !results.classList.contains('hidden');
-
-    const anchor = reportVisible
-        ? results
-        : workspace;
-
-    anchor.insertAdjacentElement('afterend', panel);
+    positionPanel();
     return;
 }
 
@@ -311,19 +325,17 @@ panel = document.createElement('section');
       <div id="r3Versions"></div>
     `;
 
-    const reportVisible = results &&
+const reportVisible = results &&
     !results.classList.contains('hidden');
 
-const anchor = reportVisible
-    ? results
-    : workspace;
+const anchor = reportVisible ? results : workspace;
 
 anchor.insertAdjacentElement('afterend', panel);
 
-    $('r3SaveProject').addEventListener(
-      'click',
-      saveProject
-    );
+$('r3SaveProject').addEventListener(
+    'click',
+    saveProject
+);
 
     $('r3LoadProjects').addEventListener(
       'click',
@@ -725,14 +737,20 @@ anchor.insertAdjacentElement('afterend', panel);
         window.briefreadySetCurrentBrief?.(data.brief);
       }
 
-      notify(
-        decision === 'accept'
-          ? 'Client response accepted.'
-          : 'Client response rejected.'
-      );
+      const scrollPosition = window.scrollY;
 
-      await loadResponses();
-      await loadVersions();
+notify(
+    decision === 'accept'
+        ? 'Client response accepted.'
+        : 'Client response rejected.'
+);
+
+await loadResponses();
+await loadVersions();
+
+requestAnimationFrame(() => {
+    window.scrollTo(0, scrollPosition);
+});
 
     } catch (error) {
       notify(error.message);
@@ -983,6 +1001,19 @@ anchor.insertAdjacentElement('afterend', panel);
     addStyles();
     createPanel();
 
+    const results = $('resultsSection');
+
+    if (results) {
+        const observer = new MutationObserver(() => {
+            positionPanel();
+        });
+
+        observer.observe(results, {
+            attributes: true,
+            attributeFilter: ['class', 'hidden']
+        });
+    }
+
     // Restore the database ID for the most recent local project.
     const saved = getSavedProjects();
 
@@ -1005,8 +1036,4 @@ anchor.insertAdjacentElement('afterend', panel);
   }
 
 })();
-document.addEventListener('DOMContentLoaded', createPanel);
 
-if (document.readyState !== 'loading') {
-    createPanel();
-}
