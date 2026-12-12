@@ -715,21 +715,22 @@ $('r3SaveProject').addEventListener(
 
   
 
+
 async function reviewResponse(questionId, decision) {
     if (!activeProjectId) return;
 
     const note = prompt('Optional review note:', '');
     if (note === null) return;
 
+    // Remember the current scroll position.
+    const savedScrollY = window.scrollY;
+
     try {
         const data = await api(
             `${API}/${encodeURIComponent(activeProjectId)}/questions/${questionId}/review`,
             {
                 method: 'POST',
-                body: JSON.stringify({
-                    decision,
-                    note
-                })
+                body: JSON.stringify({ decision, note })
             }
         );
 
@@ -745,11 +746,13 @@ async function reviewResponse(questionId, decision) {
 
         await loadResponses();
 
+        // Restore immediately, without animation or requestAnimationFrame.
+        window.scrollTo(0, savedScrollY);
+
     } catch (error) {
         notify(error.message);
     }
 }
-
 
 
   // --------------------------------------------------
