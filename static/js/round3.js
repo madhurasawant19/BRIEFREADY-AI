@@ -737,7 +737,10 @@ $('r3SaveProject').addEventListener(
         window.briefreadySetCurrentBrief?.(data.brief);
       }
 
-      const scrollPosition = window.scrollY;
+      const responsesSection = $('r3Responses');
+const originalTop = responsesSection
+    ? responsesSection.getBoundingClientRect().top
+    : 0;
 
 notify(
     decision === 'accept'
@@ -749,7 +752,10 @@ await loadResponses();
 await loadVersions();
 
 requestAnimationFrame(() => {
-    window.scrollTo(0, scrollPosition);
+    if (!responsesSection) return;
+
+    const newTop = responsesSection.getBoundingClientRect().top;
+    window.scrollBy(0, newTop - originalTop);
 });
 
     } catch (error) {
