@@ -750,7 +750,6 @@ async function reviewResponse(questionId, decision) {
         );
 
         await loadResponses();
-        await loadVersions();
 
         // Restore the original position after rendering finishes.
         requestAnimationFrame(() => {
