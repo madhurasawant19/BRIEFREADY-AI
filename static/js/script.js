@@ -1144,6 +1144,7 @@ if (!Array.isArray(draft.conflicts)) {
 
     $('riskNote').textContent =
       brief.risk_note || 'No additional risk explanation provided.';
+      renderConflicts(brief.conflicts);
 
     const confirmed =
       safeArray(brief.confirmed_requirements).length;
@@ -1220,8 +1221,6 @@ function renderConflicts(conflicts) {
     container.appendChild(card);
   });
 }
-
-renderConflicts(brief.conflicts);
 
   // --------------------------------------------------
   // REPORT EXPORT
