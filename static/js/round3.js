@@ -104,6 +104,7 @@
     style.textContent = `
       .round3-panel {
         margin-top: 20px;
+        overflow-anchor: none;
         padding: 20px;
         border: 1px solid var(--line);
         border-radius: 14px;
@@ -711,57 +712,62 @@ $('r3SaveProject').addEventListener(
     }
   }
 
-  async function reviewResponse(questionId, decision) {
+  
+async function reviewResponse(questionId, decision) {
     if (!activeProjectId) return;
 
-    const note = prompt(
-      'Optional review note:',
-      ''
-    );
-
+    const note = prompt('Optional review note:', '');
     if (note === null) return;
 
     try {
-      const data = await api(
-        `${API}/${encodeURIComponent(activeProjectId)}/questions/${questionId}/review`,
-        {
-          method: 'POST',
-          body: JSON.stringify({
-            decision,
-            note
-          })
+        const data = await api(
+            `${API}/${encodeURIComponent(activeProjectId)}/questions/${questionId}/review`,
+            {
+                method: 'POST',
+                body: JSON.stringify({
+                    decision,
+                    note
+                })
+            }
+        );
+
+        if (data.brief) {
+            window.briefreadySetCurrentBrief?.(data.brief);
         }
-      );
 
-      if (data.brief) {
-        window.briefreadySetCurrentBrief?.(data.brief);
-      }
+        // Remember the current page position.
+        const scrollPosition = window.scrollY;
 
-      const responsesSection = $('r3Responses');
-const originalTop = responsesSection
-    ? responsesSection.getBoundingClientRect().top
-    : 0;
+        // Remove focus from the button before its card is recreated.
+        if (document.activeElement instanceof HTMLElement) {
+            document.activeElement.blur();
+        }
 
-notify(
-    decision === 'accept'
-        ? 'Client response accepted.'
-        : 'Client response rejected.'
-);
+        notify(
+            decision === 'accept'
+                ? 'Client response accepted.'
+                : 'Client response rejected.'
+        );
 
-await loadResponses();
-await loadVersions();
+        await loadResponses();
+        await loadVersions();
 
-requestAnimationFrame(() => {
-    if (!responsesSection) return;
-
-    const newTop = responsesSection.getBoundingClientRect().top;
-    window.scrollBy(0, newTop - originalTop);
-});
+        // Restore the original position after rendering finishes.
+        requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+                window.scrollTo({
+                    top: scrollPosition,
+                    left: 0,
+                    behavior: 'instant'
+                });
+            });
+        });
 
     } catch (error) {
-      notify(error.message);
+        notify(error.message);
     }
-  }
+}
+
 
   // --------------------------------------------------
   // REQUIREMENT VALIDATION
