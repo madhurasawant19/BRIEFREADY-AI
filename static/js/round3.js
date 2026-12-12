@@ -221,15 +221,26 @@
   }
 
   function createPanel() {
-    const workspace = document.querySelector('.workspace');
-const results = $('results');
+    const page = $('page-create');
 
-if (!workspace) return;
+    const workspace = page
+        ? page.querySelector('.workspace-grid')
+        : null;
 
-let panel = $('round3Workspace');
+    const results = $('resultsSection');
+
+    if (!workspace) {
+        console.error('Round 3: workspace-grid not found.');
+        return;
+    }
+
+    let panel = $('round3Workspace');
 
 if (panel) {
-    const anchor = results && !results.hidden
+    const reportVisible = results &&
+        !results.classList.contains('hidden');
+
+    const anchor = reportVisible
         ? results
         : workspace;
 
@@ -300,7 +311,10 @@ panel = document.createElement('section');
       <div id="r3Versions"></div>
     `;
 
-    const anchor = results && !results.hidden
+    const reportVisible = results &&
+    !results.classList.contains('hidden');
+
+const anchor = reportVisible
     ? results
     : workspace;
 
