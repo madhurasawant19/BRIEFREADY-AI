@@ -619,7 +619,9 @@
     if (!latestBrief) return;
 
     const draft = JSON.parse(JSON.stringify(latestBrief));
-
+if (!Array.isArray(draft.conflicts)) {
+  draft.conflicts = [];
+}
     const sections = [
       {
         key: 'confirmed_requirements',
@@ -1166,6 +1168,60 @@
       block: 'start'
     });
   }
+// --------------------------------------------------
+// REQUIREMENT CONFLICTS
+// --------------------------------------------------
+
+function renderConflicts(conflicts) {
+  let container = $('conflictsList');
+
+  if (!container) {
+    container = document.createElement('div');
+    container.id = 'conflictsList';
+    container.className = 'panel';
+    container.style.marginTop = '16px';
+
+    const riskCard = document.querySelector('.risk-panel');
+
+    if (riskCard) {
+      riskCard.insertAdjacentElement('afterend', container);
+    } else {
+      resultsSection.appendChild(container);
+    }
+  }
+
+  container.replaceChildren();
+
+  const heading = document.createElement('h3');
+  heading.textContent = 'Requirement Conflicts';
+  container.appendChild(heading);
+
+  const items = Array.isArray(conflicts) ? conflicts : [];
+
+  if (!items.length) {
+    const message = document.createElement('p');
+    message.textContent = 'No requirement conflicts detected.';
+    container.appendChild(message);
+    return;
+  }
+
+  items.forEach(conflict => {
+    const card = document.createElement('article');
+    card.className = 'result-item';
+
+    const title = document.createElement('strong');
+    title.textContent =
+      `${conflict.severity || 'Notice'} — ${conflict.type || 'Conflict'}`;
+
+    const description = document.createElement('p');
+    description.textContent = conflict.message || '';
+
+    card.append(title, description);
+    container.appendChild(card);
+  });
+}
+
+renderConflicts(brief.conflicts);
 
   // --------------------------------------------------
   // REPORT EXPORT
@@ -1244,7 +1300,12 @@
       `\nDELIVERABLE PROGRESS\n${completedCount}/${deliverables.length} completed`,
 
       `\nBRIEF COMPLETENESS\n${completenessFor(brief)}%`,
-
+section(
+  'REQUIREMENT CONFLICTS',
+  brief.conflicts,
+  item =>
+    `${item.severity || 'Notice'} | ${item.type || 'Conflict'} | ${item.message || ''}`
+),
       '\nPROJECT RISK',
       '------------',
       `Risk level: ${brief.overall_risk || 'Not specified'}`,

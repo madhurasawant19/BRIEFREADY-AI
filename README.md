@@ -1,5 +1,4 @@
 # BRIEFREADY AI
-
 ### AI-Powered Project Requirement Analysis and Brief Generation
 
 **Live Website:** https://briefready-ai.onrender.com/  
@@ -11,26 +10,27 @@
 
 BRIEFREADY AI is an AI-powered web application that converts unstructured client project requests into clear, organized, and actionable project briefs.
 
-Clients often explain their project ideas in incomplete or confusing language. Important information such as project scope, budget, deadlines, target audience, and technical requirements may be missing.
+Clients often explain their ideas in incomplete or confusing language. Important details such as project scope, budget, deadlines, target audience, and technical requirements may be missing.
 
-BRIEFREADY AI helps solve this problem by analyzing the client's request and generating a structured brief that helps project teams understand the requirements before starting development.
+BRIEFREADY AI uses Google's Gemini AI to analyze project requests, identify unclear or missing information, and help project teams understand requirements before development begins.
 
-The application uses Google's Gemini AI model to analyze project descriptions and generate useful insights.
+The goal is to reduce misunderstandings between clients and developers and make the requirement-gathering process more organized.
 
 ## 2. Problem Statement
 
-In software development, unclear project requirements can lead to misunderstandings, unrealistic expectations, delays, scope changes, and unnecessary rework.
+Unclear project requirements can lead to misunderstandings, unrealistic expectations, project delays, scope changes, and unnecessary rework.
 
-Traditional requirement gathering often depends on manual discussions and documentation.
+Traditional requirement gathering often depends on manual discussions and documentation. Important information may be overlooked or incorrectly assumed.
 
-BRIEFREADY AI aims to simplify this process by using AI to identify confirmed requirements, assumptions, unclear details, missing information, and potential project risks.
+BRIEFREADY AI addresses this problem by identifying confirmed requirements, assumptions, unclear details, missing information, clarification questions, and potential project risks.
 
 ## 3. Key Features
 
 ### AI-Based Project Analysis
-- Converts natural-language project requests into structured briefs.
-- Uses Google Gemini API for AI-powered analysis.
-- Supports optional project context to improve the generated results.
+- Analyzes natural-language project requests.
+- Uses the Google Gemini API for AI-powered analysis.
+- Supports additional project context to improve analysis.
+- Generates structured project reports.
 
 ### Structured Project Brief
 The generated report includes:
@@ -43,11 +43,12 @@ The generated report includes:
 - Suggested deliverables.
 - Project risk overview.
 
-### Requirement Clarity
+### Requirement Clarity and Validation
 - Separates confirmed information from assumptions.
 - Highlights unclear project details.
 - Identifies missing decisions.
-- Encourages evidence-based requirement interpretation.
+- Uses evidence from the original request to support requirement interpretation.
+- Applies backend checks to help prevent unsupported evidence from being presented as confirmed information.
 
 ### Project Context
 Users can provide additional details such as:
@@ -59,17 +60,33 @@ Users can provide additional details such as:
 - Preferred technologies.
 - Output language.
 
+### Client Collaboration
+- Generates shareable client links for project clarification.
+- Supports a workflow for collecting and reviewing client responses.
+- Provides controls for managing shared client access.
+
+*Note: The client collaboration workflow should be tested end-to-end before treating every operation as fully verified.*
+
+### Project Storage and Version History
+- Stores project information using database-backed storage.
+- Allows users to save and access previously created project briefs.
+- Supports project updates and version snapshots.
+- Maintains a record of saved project changes.
+
+Saved projects are associated with the application's storage workspace. They are not automatically visible to every website visitor. Client access is handled through sharing functionality.
+
 ### Project Workspace
-The interface includes:
 - Dashboard and project insights.
 - Saved project management.
-- Project report viewing.
+- Project report viewing and editing.
 - Copy, download, and print options.
+- Initial and empty-state guidance.
 
-### Input Validation
+### Input Validation and Error Handling
 - Checks for empty and invalid requests.
 - Applies request length restrictions.
 - Handles unsuccessful AI responses with error messages.
+- Uses backend validation before processing analysis requests.
 
 ## 4. Technology Stack
 
@@ -79,6 +96,7 @@ The interface includes:
 | Backend | Python, Flask |
 | AI Integration | Google Gemini API |
 | AI SDK | google-genai |
+| Database | SQLAlchemy with SQLite or configured database |
 | Environment Configuration | python-dotenv |
 | Deployment | Render |
 | Application Server | Gunicorn |
@@ -88,12 +106,14 @@ The interface includes:
 BRIEFREADY AI follows a browser-based client-server architecture.
 
 1. The user enters a project request through the frontend.
-2. JavaScript sends the request to the Flask backend using the `/api/analyze` endpoint.
+2. JavaScript sends the request to the Flask backend.
 3. Flask validates the input and prepares the AI prompt.
-4. The backend sends the prompt to the Google Gemini API.
-5. Gemini generates a structured JSON response.
-6. Flask processes the response and returns it to the frontend.
-7. JavaScript displays the generated project brief in the report interface.
+4. The backend communicates with the Google Gemini API.
+5. Gemini generates a structured analysis response.
+6. Flask processes and validates the response.
+7. JavaScript displays the generated project brief.
+8. Project information is stored through the database layer.
+9. Client collaboration and project version features use the backend to manage related project information.
 
 ## 6. Project Structure
 
@@ -105,6 +125,7 @@ BRIEFREADY-AI/
 ├── render.yaml
 ├── database_schema.sql
 ├── README.md
+├── .env.example
 │
 ├── templates/
 │   └── index.html
@@ -116,16 +137,17 @@ BRIEFREADY-AI/
 │   │   └── round3.js
 │   └── assets/
 │
-└── .env.example
+└── instance/
+    └── briefready.db
 ```
 
-*Note: The structure above represents the main application files. Additional static assets and supporting files may also be present.*
+*Note: The structure represents the main application files. Additional supporting files and assets may also be present.*
 
 ## 7. Installation and Setup
 
 ### Prerequisites
 
-Make sure the following are installed:
+Install the following:
 
 - Python 3.10 or later.
 - Git.
@@ -171,16 +193,24 @@ pip install -r requirements.txt
 
 Create a `.env` file in the root directory.
 
-Add the following configuration:
+Add your configuration:
 
 ```env
 GEMINI_API_KEY=your_gemini_api_key
 GEMINI_MODEL=gemini-3.5-flash-lite
 ```
 
-Replace the example values with your actual configuration.
+If you are using an externally configured database, also provide its connection URL:
 
-Never upload your real API key or `.env` file to GitHub.
+```env
+DATABASE_URL=your_database_connection_url
+```
+
+The application uses its configured database connection. If no external database URL is provided, the local SQLite configuration is used.
+
+Replace example values with your actual configuration.
+
+**Important:** Never upload your real API key or `.env` file to GitHub.
 
 ### Step 6: Run the Application
 
@@ -188,7 +218,7 @@ Never upload your real API key or `.env` file to GitHub.
 python app.py
 ```
 
-Open the local application in your browser using the address displayed by Flask, normally:
+Open the application in your browser:
 
 ```text
 http://127.0.0.1:5000/
@@ -197,9 +227,14 @@ http://127.0.0.1:5000/
 ## 8. API Endpoints
 
 | Method | Endpoint | Description |
+|---|---|---|
 | GET | `/` | Loads the main application. |
-| GET | `/health` | Checks application health. |
+| GET | `/health` | Checks application and database health. |
 | POST | `/api/analyze` | Analyzes a project request and generates a structured brief. |
+| GET | `/api/projects` | Retrieves saved projects. |
+| POST | `/api/projects` | Creates and saves a project. |
+| GET | `/api/projects/<id>` | Retrieves a specific project. |
+| PUT | `/api/projects/<id>` | Updates an existing project. |
 
 ### Example Analysis Request
 
@@ -215,48 +250,66 @@ The analysis endpoint returns a structured response containing the generated pro
 
 ## 9. Data Storage
 
-The current project includes browser-based local storage for saved project information.
+BRIEFREADY AI uses database-backed project storage rather than relying only on browser localStorage.
 
-This allows users to save and access their saved briefs within the same browser.
+The database layer manages project information, clarification questions, and version records.
 
-**Current limitation:** Browser-local storage does not provide centralized database persistence or automatic synchronization across different devices and browsers.
+This allows saved project information to remain available after refreshing the application, subject to the configured database's persistence.
 
-Database-backed project storage and complete server-side version history are planned improvements.
+For production deployment, a persistent database must be configured appropriately. Local SQLite storage should not be assumed to provide permanent storage on an ephemeral hosting filesystem.
 
-## 10. Current Limitations
+Projects are not automatically shared between unrelated visitors. Client collaboration is handled through the application's sharing workflow.
 
-The following capabilities require further implementation or validation:
+## 10. Testing and Reliability
 
-- Complete client-response and approval workflow.
-- Advanced requirement contradiction detection.
-- More systematic evidence validation.
-- Centralized database-backed project storage.
-- Persistent project version history and version comparison.
-- Secure client sharing and collaboration.
-- Automated end-to-end testing.
-- Additional accessibility and cross-device testing.
+The application includes input validation, backend error handling, database health checking, and evidence checks for AI-generated requirements.
 
-These are recognized areas for further development and are not represented as fully completed features.
+The following areas should be included in end-to-end testing:
 
-## 11. Future Development Roadmap
+- Project analysis with valid and invalid input.
+- Saving a project and refreshing the application.
+- Creating and accessing a client link.
+- Submitting and reviewing client responses.
+- Revoking client access.
+- Validating a project brief.
+- Saving project changes and checking version history.
+- Handling repeated actions and unsuccessful requests.
+
+Testing status should be updated based on actual results from the deployed application.
+
+## 11. Current Limitations
+
+Some areas still require further testing and improvement:
+
+- More advanced contradiction detection across complex requirements.
+- Further validation of AI-generated assumptions and explanations.
+- Complete end-to-end verification of client response and link management.
+- More detailed version comparison and restoration capabilities.
+- Additional automated testing.
+- Further accessibility and cross-device testing.
+- Stronger access control for future multi-user usage.
+
+These limitations are recognized areas for continued development.
+
+## 12. Future Development Roadmap
 
 ### Phase 1: Requirement Intelligence
 - Improve requirement validation.
 - Detect conflicting project requirements.
 - Improve risk assessment accuracy.
-- Add stronger evidence tracking.
+- Strengthen evidence tracking.
 
 ### Phase 2: Client Collaboration
-- Introduce shareable project briefs.
+- Improve shareable project briefs.
 - Allow clients to answer clarification questions.
-- Add requirement approval and feedback tracking.
-- Maintain a record of client responses.
+- Improve response review and tracking.
+- Add more complete client approval and feedback workflows.
 
 ### Phase 3: Project Management and Storage
-- Integrate persistent database storage.
-- Implement centralized project management.
-- Add project version history.
-- Support version comparison and restoration.
+- Improve centralized project management.
+- Expand project version history.
+- Add version comparison and restoration.
+- Improve project access management.
 
 ### Phase 4: Product Reliability
 - Add automated unit and integration tests.
@@ -264,21 +317,24 @@ These are recognized areas for further development and are not represented as fu
 - Strengthen security and access control.
 - Improve mobile responsiveness and accessibility.
 
-## 12. Expected Benefits
+## 13. Expected Benefits
 
 - Reduces manual requirement-gathering effort.
 - Helps identify missing project information early.
 - Improves communication between clients and developers.
 - Encourages clearer project scope and expectations.
 - Helps teams recognize potential project risks before development begins.
+- Provides a structured starting point for project planning.
 
-## 13. Conclusion
+## 14. Conclusion
 
 BRIEFREADY AI demonstrates how generative AI can make software project requirement gathering more organized and understandable.
 
 By converting informal client requests into structured project briefs, the application provides a practical starting point for project planning and client communication.
 
-The current version establishes the core AI-powered analysis workflow. Future development will focus on stronger requirement validation, client collaboration, persistent project storage, version history, and improved reliability.
+The project combines AI-powered analysis, requirement validation, database-backed project management, and client collaboration to address common challenges in software requirement gathering.
+
+Future development will focus on improving accuracy, collaboration, reliability, and the overall user experience.
 
 ---
 
