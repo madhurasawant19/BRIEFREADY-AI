@@ -693,9 +693,7 @@ $('r3SaveProject').addEventListener(
           const reject = document.createElement('button');
           reject.textContent = 'Reject Response';
 
-          accept.addEventListener('click', (event) => {
-    event.preventDefault();
-    event.currentTarget.blur();
+          accept.addEventListener('click', () => {
     reviewResponse(question.id, 'accept');
 });
 
@@ -716,6 +714,7 @@ $('r3SaveProject').addEventListener(
   }
 
   
+
 async function reviewResponse(questionId, decision) {
     if (!activeProjectId) return;
 
@@ -738,14 +737,6 @@ async function reviewResponse(questionId, decision) {
             window.briefreadySetCurrentBrief?.(data.brief);
         }
 
-        // Remember the current page position.
-        const scrollPosition = window.scrollY;
-
-        // Remove focus from the button before its card is recreated.
-        if (document.activeElement instanceof HTMLElement) {
-            document.activeElement.blur();
-        }
-
         notify(
             decision === 'accept'
                 ? 'Client response accepted.'
@@ -754,21 +745,11 @@ async function reviewResponse(questionId, decision) {
 
         await loadResponses();
 
-        // Restore the original position after rendering finishes.
-        requestAnimationFrame(() => {
-            requestAnimationFrame(() => {
-                window.scrollTo({
-                    top: scrollPosition,
-                    left: 0,
-                    behavior: 'instant'
-                });
-            });
-        });
-
     } catch (error) {
         notify(error.message);
     }
 }
+
 
 
   // --------------------------------------------------
