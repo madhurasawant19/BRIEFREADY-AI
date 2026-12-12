@@ -221,11 +221,23 @@
   }
 
   function createPanel() {
-    const results = $('resultsSection');
+    const workspace = document.querySelector('.workspace');
+const results = $('results');
 
-    if (!results || $('round3Workspace')) return;
+if (!workspace) return;
 
-    const panel = document.createElement('section');
+let panel = $('round3Workspace');
+
+if (panel) {
+    const anchor = results && !results.hidden
+        ? results
+        : workspace;
+
+    anchor.insertAdjacentElement('afterend', panel);
+    return;
+}
+
+panel = document.createElement('section');
     panel.id = 'round3Workspace';
     panel.className = 'round3-panel';
 
@@ -288,7 +300,11 @@
       <div id="r3Versions"></div>
     `;
 
-    results.appendChild(panel);
+    const anchor = results && !results.hidden
+    ? results
+    : workspace;
+
+anchor.insertAdjacentElement('afterend', panel);
 
     $('r3SaveProject').addEventListener(
       'click',
@@ -325,7 +341,7 @@
       loadVersions
     );
   }
-
+  
   // --------------------------------------------------
   // PROJECT SAVING
   // --------------------------------------------------
@@ -417,7 +433,6 @@
       <span class="round3-status">Saved</span>
     `;
   }
-
   // --------------------------------------------------
   // LOAD PROJECTS
   // --------------------------------------------------
@@ -976,3 +991,8 @@
   }
 
 })();
+document.addEventListener('DOMContentLoaded', createPanel);
+
+if (document.readyState !== 'loading') {
+    createPanel();
+}
