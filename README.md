@@ -19,9 +19,9 @@ BRIEFREADY AI is an AI-powered web application that transforms unclear, incomple
 
 Clients often describe their ideas without providing important details such as project scope, budget, deadlines, target audience, and technical requirements. This can create misunderstandings between clients and development teams.
 
-BRIEFREADY AI uses Google's Gemini AI to analyze project requests, identify missing information, distinguish confirmed requirements from assumptions, and generate useful clarification questions.
+BRIEFREADY AI uses Google's Gemini API to analyse project requests, identify missing information, distinguish confirmed requirements from assumptions, and generate useful clarification questions.
 
-The application also provides project storage, client collaboration, requirement validation, and version history to support the project requirement-gathering process.
+The application also provides browser-based project storage, client collaboration, requirement validation, and version history to support the project requirement-gathering process.
 
 ## 2. Problem Statement
 
@@ -35,17 +35,17 @@ Unclear project requirements can cause:
 
 Traditional requirement gathering often relies on manual discussions and documentation. Important details can be overlooked or misunderstood.
 
-BRIEFREADY AI aims to make this process more structured by using AI-based analysis and a centralized project workspace.
+BRIEFREADY AI aims to make this process more structured by using AI-based analysis and a project workspace for managing briefs and clarifications.
 
 ## 3. Key Features
 
 ### AI-Based Project Analysis
 
-- Analyzes natural-language project descriptions.
-- Uses Google Gemini API to generate structured results.
+- Analyses natural-language project descriptions.
+- Uses the Google Gemini API to generate structured results.
 - Supports additional project context.
 - Identifies important requirements and missing details.
-- Helps reduce unsupported assumptions.
+- Helps users distinguish provided information from AI-generated assumptions.
 
 ### Structured AI-Generated Brief
 
@@ -65,9 +65,9 @@ Each generated project report can include:
 - Separates confirmed requirements from assumptions.
 - Highlights unclear project details.
 - Identifies missing project decisions.
-- Uses evidence from the original request to support requirement interpretation.
-- Provides backend validation of generated requirement information.
-- Displays requirement completeness and readiness information.
+- Displays supporting information from the original request wherever available.
+- Provides requirement validation results.
+- Displays requirement completeness and risk indicators.
 
 ### Project Context
 
@@ -79,44 +79,44 @@ Users can provide additional information to guide the AI analysis, including:
 - Deadline.
 - Target audience.
 - Preferred technologies.
-- Output language.
 
 ### Client Collaboration
 
 - Generates shareable client clarification links.
 - Allows clients to access clarification questions through a shared link.
 - Collects client responses.
-- Allows project users to accept or reject submitted responses.
-- Supports optional review notes.
-- Provides functionality to revoke shared links.
-- Displays client response status in the project workspace.
+- Allows the developer to review submitted responses.
+- Supports accepting or rejecting responses.
+- Provides functionality to revoke previously generated sharing links.
 
-### Database-Backed Project Management
+### Browser-Based Project Storage
 
-- Saves generated briefs to a database.
-- Retrieves previously saved projects.
-- Supports updating existing project information.
-- Associates project clarification records with saved projects.
-- Maintains project data beyond an individual page refresh, subject to database persistence and configuration.
+- Saves generated project reports using browser `localStorage`.
+- Allows users to retrieve previously saved projects.
+- Supports managing saved project information through the Saved Projects section.
+- Keeps saved reports available through the same browser profile.
+- Does not automatically synchronise saved projects across different browsers, users, or devices.
+
+**Note:** The current implementation does not use a centralised database for saved project reports.
 
 ### Version History
 
-- Creates project brief version snapshots.
-- Displays previous versions.
-- Records version notes and timestamps.
-- Supports restoring a previous version.
+- Supports project version history.
+- Allows users to view previous versions.
+- Supports restoring an earlier project version.
 
 ### Project Workspace
 
-The workspace brings important project operations together:
+The application brings important project operations together:
 
-- Save projects to the database.
-- Refresh and access saved projects.
-- Create and manage client links.
+- Save and retrieve project reports.
+- Manage saved projects.
+- Create and manage client-sharing links.
 - Review client responses.
+- Accept or reject client responses.
 - Validate project requirements.
 - View project version history.
-- Restore previous brief versions.
+- Restore previous project versions.
 
 ### Additional Interface Features
 
@@ -124,6 +124,7 @@ The workspace brings important project operations together:
 - Copy, download, and print options.
 - Input validation and error messages.
 - Empty-state guidance.
+- Loading feedback during analysis.
 - Responsive web interface.
 
 ## 4. Technology Stack
@@ -133,56 +134,43 @@ The workspace brings important project operations together:
 | Frontend | HTML, CSS, JavaScript |
 | Backend | Python, Flask |
 | AI Integration | Google Gemini API |
-| AI SDK | google-genai |
-| Database Layer | SQLAlchemy |
-| Local Database | SQLite |
-| Environment Configuration | python-dotenv |
+| Data Exchange | JSON |
+| Browser Storage | JavaScript `localStorage` |
+| Version Control | Git and GitHub |
 | Deployment | Render |
-| Production Application Server | Gunicorn |
 
 ## 5. System Architecture
 
-BRIEFREADY AI follows a browser-based client-server architecture.
+BRIEFREADY AI follows a browser-based client-server architecture with an AI-assisted backend.
 
 1. The user enters a project request through the web interface.
 2. JavaScript sends the request to the Flask backend.
-3. Flask validates the input and prepares the AI request.
+3. Flask handles the request, validates the input, and prepares the AI request.
 4. The backend communicates with the Google Gemini API.
 5. Gemini generates a structured project analysis.
-6. The backend processes and validates the AI response.
-7. The frontend displays the generated project brief.
-8. The user can save the project through the database layer.
-9. Client collaboration operations manage sharing links and clarification responses.
+6. The backend processes the generated response.
+7. The frontend displays the project brief for user review and editing.
+8. JavaScript uses browser `localStorage` to save and retrieve project reports.
+9. Client collaboration features allow clarification questions to be shared and responses to be submitted and reviewed.
 10. Requirement validation and version history support ongoing project updates.
+
+**Storage distinction:** Project reports are saved in the user's browser using `localStorage`. Client collaboration is handled separately through generated sharing links and response workflows. These features should not be confused with centralised database storage.
 
 ## 6. Project Structure
 
-```text
-BRIEFREADY-AI/
-│
-├── app.py
-├── requirements.txt
-├── render.yaml
-├── database_schema.sql
-├── README.md
-├── .env.example
-│
-├── instance/
-│   └── briefready.db
-│
-├── templates/
-│   └── index.html
-│
-└── static/
-    ├── css/
-    ├── js/
-    │   ├── script.js
-    │   └── round3.js
-    │
-    └── assets/
-```
+The application uses a Flask backend and a browser-based frontend developed with HTML, CSS, and JavaScript.
 
-*Note: This shows the main application files. Additional supporting files and assets may be present.*
+The main technologies and components include:
+
+- Python Flask application.
+- HTML templates.
+- CSS styling.
+- JavaScript application logic.
+- Gemini API integration.
+- Browser `localStorage` for saved project reports.
+- GitHub repository for source-code management.
+
+Refer to the repository for the current file and folder structure.
 
 ## 7. Installation and Setup
 
@@ -230,22 +218,16 @@ pip install -r requirements.txt
 
 ### Step 5: Configure Environment Variables
 
-Create a `.env` file in the root project directory.
+Create a `.env` file in the root project directory and configure the Gemini API credentials using the variable names expected by the application.
 
-Add your Gemini API configuration:
+Example:
 
 ```env
 GEMINI_API_KEY=your_gemini_api_key
 GEMINI_MODEL=your_supported_gemini_model
 ```
 
-If you are using an externally configured database, add:
-
-```env
-DATABASE_URL=your_database_connection_url
-```
-
-If no external database URL is configured, the application uses its local SQLite configuration.
+The model configuration should match the model supported by your Gemini API setup.
 
 **Important:** Never upload your actual API key or `.env` file to GitHub.
 
@@ -261,76 +243,79 @@ Open the application in your browser:
 http://127.0.0.1:5000/
 ```
 
-## 8. API Endpoints
+## 8. Main Application Workflows
 
-The Flask backend provides endpoints for analysis, project management, client collaboration, requirement validation, and version management.
+The application supports the following major workflows:
 
-| Method | Endpoint | Purpose |
-|---|---|---|
-| GET | `/` | Loads the main application |
-| GET | `/health` | Checks application and database health |
-| POST | `/api/analyze` | Generates a structured project brief |
-| GET | `/api/projects` | Retrieves saved projects |
-| POST | `/api/projects` | Creates or saves a project |
-| GET | `/api/projects/<id>` | Retrieves a specific project |
-| PUT | `/api/projects/<id>` | Updates an existing project |
-| POST | `/api/projects/<id>/share` | Creates a client sharing link |
-| DELETE | `/api/projects/<id>/share` | Revokes a client sharing link |
-| GET | `/api/projects/<id>/responses` | Retrieves client clarification responses |
-| POST | `/api/projects/<id>/questions/<question_id>/review` | Accepts or rejects a client response |
-| POST | `/api/projects/<id>/validate` | Validates project requirements |
-| GET | `/api/projects/<id>/versions` | Retrieves project version history |
-| POST | `/api/projects/<id>/versions/<version_id>/restore` | Restores a previous project version |
-
-### Example Analysis Request
-
-```json
-{
-  "request": "Build a college event management website with registration and event scheduling.",
-  "category": "Web Development",
-  "complexity": "Intermediate"
-}
-```
-
-The analysis endpoint returns a structured project brief or an error response if the request cannot be processed.
+| Workflow | Description |
+|---|---|
+| Project Analysis | Analyses project descriptions and generates structured briefs. |
+| Report Editing | Allows users to review and edit generated project information. |
+| Project Storage | Saves and retrieves reports through browser `localStorage`. |
+| Client Sharing | Generates links for sharing clarification questions. |
+| Client Responses | Allows clients to submit responses and developers to review them. |
+| Response Management | Supports accepting or rejecting submitted responses. |
+| Link Management | Allows previously generated client links to be revoked. |
+| Requirement Validation | Displays validation results for project briefs. |
+| Version History | Displays earlier project versions. |
+| Version Restoration | Allows users to restore an earlier version. |
 
 ## 9. Data Storage and Persistence
 
-BRIEFREADY AI uses database-backed storage for project information.
+BRIEFREADY AI currently uses browser `localStorage` for saving project reports.
 
-The database layer supports:
+The storage mechanism supports:
 
-- Project records.
-- Generated project briefs.
-- Client clarification questions and responses.
-- Project version records.
-- Project updates and restoration.
+- Saving generated project briefs.
+- Retrieving previously saved reports.
+- Accessing saved projects through the Saved Projects section.
+- Managing project information within the same browser profile.
 
-The application can use SQLite locally or an externally configured database through `DATABASE_URL`.
+### Important Storage Limitations
 
-For deployment, a persistent database should be configured if project records must survive hosting restarts or filesystem changes. Local SQLite storage on an ephemeral hosting filesystem should not be assumed to provide permanent production storage.
+- Project reports are stored in the browser rather than a centralised database.
+- Saved reports are associated with the browser profile in which they were created.
+- Data is not automatically synchronised across different devices or browsers.
+- Clearing browser storage may result in the loss of locally saved reports.
+- Projects saved by one user are not automatically visible to other users.
 
-Projects are not automatically shared between unrelated visitors. Client access is provided through the application's sharing workflow.
+Client collaboration is supported separately through generated sharing links, which allow clients to access shared clarification questions and submit responses.
+
+### Future Storage Improvements
+
+A future version could introduce:
+
+- User authentication.
+- Centralised database storage.
+- Cross-device project access.
+- Ownership-based access control.
+- Authorised team collaboration.
+
+These are planned improvements and are not presented as completed features of the current version.
 
 ## 10. Testing and Reliability
 
-The application includes input validation, backend error handling, database health checking, and requirement evidence checks.
+The application includes input validation, backend error handling, user feedback, and requirement review features.
 
 Important workflows to test include:
 
+- Opening the live application.
 - Generating a brief from a valid project request.
 - Handling empty or invalid input.
-- Saving a generated project.
-- Reopening a saved project.
-- Creating and accessing a client link.
+- Saving a project.
+- Refreshing and retrieving a saved project.
+- Creating and opening a client-sharing link.
 - Submitting client clarification responses.
+- Reviewing submitted responses.
 - Accepting or rejecting client responses.
 - Revoking client links.
 - Running requirement validation.
-- Saving and restoring project versions.
-- Handling unsuccessful API requests.
+- Creating and viewing project versions.
+- Restoring an earlier project version.
 
-The presence of a feature in the application does not automatically mean every deployment scenario has been verified. End-to-end testing should be performed before relying on the workflow in production.
+AI-generated results should also be checked using different project descriptions, including vague requests, missing information, and conflicting requirements.
+
+Actual testing results should be recorded only for workflows that have been performed and verified.
 
 ## 11. Current Limitations
 
@@ -339,10 +324,12 @@ BRIEFREADY AI is a developing project, and some areas can be improved further:
 - AI-generated results may require human review.
 - Complex requirement contradictions may not always be detected.
 - AI interpretations can vary depending on the input and model response.
+- Saved project reports are limited to the browser profile in which they were created.
+- Project reports are not automatically synchronised across devices.
+- The application does not provide a complete authenticated multi-user account and ownership system.
 - Client collaboration workflows need continued end-to-end testing.
 - More advanced version comparison can be added.
 - Automated unit and integration test coverage can be expanded.
-- Stronger authentication, authorization, and project ownership controls are needed for multi-user production use.
 - Accessibility and cross-device testing can be improved.
 
 **Security note:** Shareable client links are a collaboration mechanism, not a replacement for user authentication or role-based access control.
@@ -357,6 +344,8 @@ Potential improvements include:
 - Enhanced client feedback and approval workflows.
 - Detailed version comparison.
 - User authentication and role-based access.
+- Centralised database storage.
+- Cross-device project synchronisation.
 - Expanded automated testing.
 - Improved accessibility and mobile experience.
 
@@ -367,7 +356,8 @@ Potential improvements include:
 - Improves communication between clients and developers.
 - Distinguishes confirmed requirements from assumptions.
 - Helps teams identify possible project risks.
-- Maintains a structured record of project clarifications and updates.
+- Provides a structured way to collect and review client clarifications.
+- Maintains project information and previous versions within the supported browser-based workflow.
 - Provides a useful starting point for project planning.
 
 ## 14. Conclusion
@@ -376,7 +366,7 @@ BRIEFREADY AI demonstrates how generative AI can improve the software project re
 
 By converting informal client requests into structured project briefs, it helps development teams understand project expectations before implementation begins.
 
-The application combines AI-powered requirement analysis, evidence-based validation, database-backed project management, client collaboration, and version history in a single web-based workspace.
+The application combines AI-powered requirement analysis, requirement validation, browser-based project storage, client collaboration, and version history in a single web-based workspace.
 
 The project aims to make requirement gathering more organized, transparent, and efficient.
 
@@ -387,6 +377,13 @@ The project aims to make requirement gathering more organized, transparent, and 
 **Developed by Team CtrlAltElite**
 
 **Project:** BRIEFREADY AI
+
+**Hackathon:** CodeAstra India 2026
+
+**Team Members:**
+- Madhura Sawant – Team Leader
+- Shivani Mane – Team Member
+- Rutva Kanaiya – Team Member
 
 **Live Application:** https://briefready-ai.onrender.com/
 
